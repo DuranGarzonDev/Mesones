@@ -65,3 +65,5 @@ El workflow `.github/workflows/pages.yml` compila y publica la rama `main`. En e
 ## Licencia y contenido
 
 El código fuente se publica para uso de la institución. Los logos, fotografías y contenidos institucionales pertenecen a sus respectivos titulares.
+
+La edición inicial se publica con `supabase/launch-edition.sql`. El visor de noticias enlaza las fuentes y distingue el archivo institucional de las ilustraciones. La foto del parque e iglesia de San Pablo, Teorama, es de M. Andres, [Wikimedia Commons, CC0](https://commons.wikimedia.org/wiki/File:San_Pablo_Corregimiento_de_Teorama.png). Las portadas de periodismo y lectura son ilustraciones de collage generadas con ImageGen.

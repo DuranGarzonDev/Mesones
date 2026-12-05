@@ -6,6 +6,7 @@ import { getCurrentEditor, listOwnArticles, listPublishedNews, publishArticle, r
 import { isSupabaseConfigured, supabase } from './lib/supabase.js';
 import { listEventPhotos, uploadEventPhotos } from './services/gallery.js';
 import { schoolTopics, schoolValues } from './school-life.js';
+import { archivePhotos, launchCredits } from './launch-edition.js';
 
 const icons = { ArrowRight, BookOpen, CalendarDays, Check, ChevronDown, CircleUserRound, FileText, GraduationCap, HeartHandshake, Image, Landmark, LogIn, LogOut, Mail, MapPin, Menu, Newspaper, Phone, Quote, Send, ShieldCheck, Sparkles, Sprout, Upload, Users, X };
 let articles = [];
@@ -21,6 +22,7 @@ let lockedScrollY = null;
 let manageLoading = false;
 let manageError = false;
 let galleryPhotos = [];
+let galleryOffset = 0;
 let galleryBusy = false;
 let activePhoto = 0;
 const initialAuthType = new URLSearchParams(window.location.hash.slice(1)).get('type')
@@ -92,6 +94,11 @@ document.querySelector('#app').innerHTML = `
       </div>
     </section>
 
+    <aside class="container edition-spotlight" id="editionSpotlight" aria-label="Noticia destacada" hidden>
+      <div><span class="eyebrow">${icon('newspaper', 17)} En portada</span><strong id="editionHeadline"></strong></div>
+      <button type="button" class="button button-primary" id="editionRead">Leer noticia ${icon('arrow-right', 17)}</button>
+    </aside>
+
     <section class="section news-section" id="noticias">
       <div class="container">
         <div class="section-heading"><h2>Noticias escolares</h2></div>
@@ -113,7 +120,7 @@ document.querySelector('#app').innerHTML = `
 
     <section class="section gallery-section" id="galeria">
       <div class="container">
-        <div class="gallery-heading"><div class="section-heading"><h2>El colegio en fotos</h2><p>Recuerdos de actividades, encuentros y celebraciones.</p></div><button type="button" class="button button-outline" data-editor-view="gallery" id="galleryUpload" hidden>${icon('upload', 18)} Subir fotos</button></div>
+        <div class="gallery-heading"><div class="section-heading"><h2>El colegio en fotos</h2><p>Archivo escolar, imágenes de nuestro territorio y fotos de eventos.</p></div><button type="button" class="button button-outline" data-editor-view="gallery" id="galleryUpload" hidden>${icon('upload', 18)} Subir fotos</button></div>
         <div class="gallery-grid" id="galleryGrid" aria-busy="true"></div>
         <p id="galleryStatus" role="status">Cargando fotografías…</p>
         <button type="button" class="button button-outline" id="galleryMore" hidden>Ver más fotos</button>
@@ -255,6 +262,13 @@ function renderNews() {
   const grid = document.querySelector('#newsGrid');
   const count = document.querySelector('#newsCount');
   if (newsLoading) return;
+  const spotlight = document.querySelector('#editionSpotlight');
+  const headline = newsUnavailable ? null : articles[0];
+  spotlight.hidden = !headline;
+  if (headline) {
+    document.querySelector('#editionHeadline').textContent = headline.title;
+    document.querySelector('#editionRead').dataset.article = headline.id;
+  }
   if (newsUnavailable) {
     count.textContent = '';
     grid.innerHTML = '<div class="empty-state">El listado de noticias no está disponible en este momento.</div>';
@@ -289,11 +303,22 @@ function renderNews() {
 function openArticle(id) {
   const article = articles.find((item) => String(item.id) === String(id));
   if (!article) return;
+  const credit = launchCredits[article.id];
   const articleUrl = new URL(window.location.pathname, window.location.origin);
   articleUrl.searchParams.set('noticia', article.id);
   document.querySelector('#articleDetail').innerHTML = `
     ${article.image_url ? `<img class="article-cover" src="${escapeHtml(article.image_url)}" alt="" />` : ''}
+    ${credit?.image ? `<p class="article-image-credit">${escapeHtml(credit.image)}</p>` : ''}
     <div class="article-content"><span class="article-category">${escapeHtml(categoryLabel(article.category))}</span><h2>${escapeHtml(article.title)}</h2><div class="article-meta">${formatDate(article.published_at)} · ${escapeHtml(article.author_name)}</div><p class="article-lead">${escapeHtml(article.excerpt)}</p><div class="article-text">${escapeHtml(article.content).replace(/\n/g, '<br />')}</div><button type="button" class="button button-small button-outline article-share" data-copy-link="${escapeHtml(articleUrl.href)}">Copiar enlace de la noticia</button></div>`;
+  if (credit?.url) {
+    const source = document.createElement('a');
+    source.className = 'article-source';
+    source.href = credit.url;
+    source.target = '_blank';
+    source.rel = 'noopener noreferrer';
+    source.textContent = `Consultar fuente · ${credit.source}`;
+    document.querySelector('#articleDetail .article-share').before(source);
+  }
   openDialog(document.querySelector('#articleModal'));
 }
 
@@ -354,6 +379,7 @@ function renderEditor() {
 }
 
 const galleryDate = (date) => formatDate(`${date}T12:00:00-05:00`);
+const photoLabel = (photo) => photo.event_date ? galleryDate(photo.event_date) : photo.label;
 
 async function refreshGallery(append = false) {
   if (galleryBusy) return;
@@ -364,11 +390,14 @@ async function refreshGallery(append = false) {
   grid.setAttribute('aria-busy', 'true');
   more.disabled = true;
   try {
-    const result = await listEventPhotos(append ? galleryPhotos.length : 0);
-    galleryPhotos = append ? [...galleryPhotos, ...result.photos] : result.photos;
+    const result = await listEventPhotos(append ? galleryOffset : 0);
+    galleryOffset = (append ? galleryOffset : 0) + result.photos.length;
+    galleryPhotos = append
+      ? [...galleryPhotos, ...result.photos]
+      : [...result.photos, ...archivePhotos];
     grid.innerHTML = galleryPhotos.map((photo, index) => `<button type="button" class="gallery-card" data-photo="${index}">
       <img src="${escapeHtml(photo.url)}" alt="" loading="lazy" />
-      <span><strong>${escapeHtml(photo.event_name)}</strong><small>${galleryDate(photo.event_date)}</small></span>
+      <span><strong>${escapeHtml(photo.event_name)}</strong><small>${escapeHtml(photoLabel(photo))}</small></span>
     </button>`).join('');
     status.textContent = galleryPhotos.length ? '' : 'Todavía no hay fotos publicadas.';
     more.hidden = !result.more;
@@ -386,7 +415,15 @@ function showGalleryPhoto(index) {
   if (!photo) return;
   activePhoto = index;
   document.querySelector('#photoDetail').innerHTML = `<img src="${escapeHtml(photo.url)}" alt="${escapeHtml(photo.caption || photo.event_name)}" />
-    <div><h2 id="photoTitle">${escapeHtml(photo.event_name)}</h2><p>${galleryDate(photo.event_date)}${photo.caption ? ` · ${escapeHtml(photo.caption)}` : ''}</p></div>`;
+    <div><h2 id="photoTitle">${escapeHtml(photo.event_name)}</h2><p>${escapeHtml(photoLabel(photo))}${photo.caption ? ` · ${escapeHtml(photo.caption)}` : ''}</p></div>`;
+  if (photo.creditUrl) {
+    const credit = document.createElement('a');
+    credit.href = photo.creditUrl;
+    credit.target = '_blank';
+    credit.rel = 'noopener noreferrer';
+    credit.textContent = 'Ver fotografía y licencia';
+    document.querySelector('#photoDetail div').append(credit);
+  }
   document.querySelector('#photoPosition').textContent = `${index + 1} / ${galleryPhotos.length}`;
   document.querySelector('[data-photo-step="-1"]').disabled = index === 0;
   document.querySelector('[data-photo-step="1"]').disabled = index === galleryPhotos.length - 1;
