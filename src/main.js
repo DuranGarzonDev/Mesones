@@ -42,7 +42,7 @@ const colombianDateTime = (value) => new Date(Date.parse(value) - 5 * 3600000).t
 const icon = (name, size = 20) => `<i data-lucide="${name}" width="${size}" height="${size}" aria-hidden="true"></i>`;
 
 document.querySelector('#app').innerHTML = `
-  <header class="site-header" id="inicio">
+  <header class="site-header">
     <div class="utility-bar">
       <div class="container utility-inner">
         <span>${icon('map-pin', 15)} ${school.location}</span>
