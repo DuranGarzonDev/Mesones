@@ -2,12 +2,20 @@
 
 ## Preparación inicial
 
-1. Crea un proyecto de Supabase y aplica, en orden, los archivos de `migrations/`.
+1. Crea un proyecto dedicado a Mesones y aplica, en orden, los archivos de `migrations/`. Si el proyecto anterior aún existe, inspecciona primero los objetos y el historial de migraciones antes de aplicar cambios.
 2. En **Authentication → URL Configuration**, define como **Site URL** la URL pública del portal y agrégala también a **Redirect URLs**.
 3. Copia la URL y la **Publishable key** del proyecto a un archivo `.env` basado en `.env.example`.
 4. En producción, configura esas mismas variables como secretos o variables del despliegue.
 
 La Publishable key es apta para frontend; las políticas RLS son la barrera de autorización. Nunca uses una `secret key` ni `service_role` en este proyecto.
+
+## Reconstrucción y verificación
+
+- Las migraciones reconstruyen tablas, índices, permisos, políticas y la configuración del bucket. Las noticias y cuentas anteriores requieren una copia de la base. Los archivos de Storage requieren su propia copia.
+- En un proyecto nuevo, desactiva el registro público en Authentication y envía invitaciones a las cuentas editoriales autorizadas. Configura la URL de producción antes de enviar las invitaciones.
+- Verifica con una sesión anónima que solo se ven noticias publicadas. Con dos editores autorizados, verifica que cada uno solo ve y modifica sus propios borradores, y que ambos pueden leer noticias publicadas.
+- Las imágenes de portada se alojan en un bucket público. Usa únicamente imágenes aptas para difusión, incluso si la noticia todavía está en borrador.
+- Sustituye la URL y la clave publicable también en GitHub Actions, vuelve a desplegar y verifica lectura pública, inicio de sesión, guardado de borrador y publicación.
 
 ## Autorizar otro editor
 

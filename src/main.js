@@ -8,6 +8,9 @@ import { isSupabaseConfigured, supabase } from './lib/supabase.js';
 const icons = { ArrowRight, BookOpen, CalendarDays, Check, ChevronDown, CircleUserRound, FileText, GraduationCap, HeartHandshake, Image, Landmark, LogIn, LogOut, Mail, MapPin, Menu, Newspaper, Phone, Quote, Send, ShieldCheck, Sparkles, Sprout, Upload, Users, X };
 let articles = [];
 let activeCategory = 'todas';
+let newsSearch = '';
+let newsUnavailable = false;
+let newsLoading = true;
 let currentEditor = null;
 let ownedArticles = [];
 let editorView = 'create';
@@ -71,9 +74,9 @@ document.querySelector('#app').innerHTML = `
       <div class="hero-media" role="img" aria-label="Estudiantes de la Institución Educativa Rural Los Mesones"></div>
       <div class="hero-overlay"></div>
       <div class="container hero-content">
-        <p class="eyebrow light">${icon('sprout', 18)} Educación rural con propósito</p>
-        <h1>Aprender desde el territorio.<br /><em>Crecer para transformarlo.</em></h1>
-        <p class="hero-lead">Formamos personas íntegras, críticas y comprometidas con su comunidad, conectando el aprendizaje con la vida rural.</p>
+        <p class="eyebrow light">${icon('newspaper', 18)} Periódico escolar · Teorama</p>
+        <h1>Noticias de <em>Los Mesones</em></h1>
+        <p class="hero-lead">Noticias, eventos e historias de nuestra comunidad educativa rural.</p>
         <div class="hero-actions">
           <a class="button button-primary" href="#noticias">Ver noticias ${icon('arrow-right', 18)}</a>
           <a class="button button-ghost" href="#institucion">Conocer la institución</a>
@@ -82,26 +85,22 @@ document.querySelector('#app').innerHTML = `
       <div class="hero-seal"><img src="./assets/logo.png" alt="" /></div>
     </section>
 
-    <section class="identity-strip" aria-label="Información destacada">
-      <div class="container identity-grid">
-        <div><span>${icon('graduation-cap')}</span><p><strong>Formación integral</strong><small>Preescolar, básica y media</small></p></div>
-        <div><span>${icon('sprout')}</span><p><strong>Vocación rural</strong><small>Aprendizaje con contexto</small></p></div>
-        <div><span>${icon('map-pin')}</span><p><strong>Territorio</strong><small>Teorama, Norte de Santander</small></p></div>
-        <div><span>${icon('users')}</span><p><strong>Comunidad</strong><small>Familias, docentes y estudiantes</small></p></div>
-      </div>
-    </section>
-
     <section class="section news-section" id="noticias">
       <div class="container">
-        <div class="section-heading split">
-          <div><p class="eyebrow">${icon('newspaper', 18)} Actualidad institucional</p><h2>Historias que construyen <em>comunidad</em></h2></div>
-          <p>Conoce las actividades, logros y acontecimientos de nuestra institución.</p>
+        <div class="section-heading"><h2>Noticias escolares</h2></div>
+        <div class="news-toolbar">
+          <label class="news-search">Buscar noticias<input id="newsSearch" type="search" placeholder="Título, tema o autor" /></label>
+          <div class="filters" role="group" aria-label="Categorías de noticias">
+            <button class="filter active" data-category="todas" aria-pressed="true">Todas</button>
+            ${categories.map((category) => `<button class="filter" data-category="${category.value}" aria-pressed="false">${category.label}</button>`).join('')}
+          </div>
         </div>
-        <div class="filters" id="newsFilters" aria-label="Filtrar noticias">
-          <button class="filter active" data-category="todas">Todas</button>
-          ${categories.map((category) => `<button class="filter" data-category="${category.value}">${category.label}</button>`).join('')}
-        </div>
+        <p class="news-count" id="newsCount" role="status"></p>
         <div class="news-grid" id="newsGrid"><div class="loading">Cargando noticias…</div></div>
+        <div class="news-contribute">
+          <div><h3>¿Tienes una historia para el periódico?</h3><p>Estudiantes, familias y docentes pueden proponer una noticia, entrevista o crónica al equipo editorial.</p></div>
+          <a class="button button-small button-outline" href="mailto:${school.email}?subject=Propuesta%20para%20el%20peri%C3%B3dico%20escolar">${icon('mail', 17)} Proponer una historia</a>
+        </div>
       </div>
     </section>
 
@@ -240,18 +239,38 @@ function categoryLabel(value) {
   return categories.find((category) => category.value === value)?.label || 'Institucional';
 }
 
+const searchText = (value) => value.toLocaleLowerCase('es-CO').normalize('NFD').replace(/\p{M}/gu, '');
+
 function renderNews() {
-  const filtered = activeCategory === 'todas' ? articles : articles.filter((article) => article.category === activeCategory);
   const grid = document.querySelector('#newsGrid');
-  if (!filtered.length) {
-    grid.innerHTML = '<div class="empty-state">No hay noticias publicadas en esta categoría.</div>';
+  const count = document.querySelector('#newsCount');
+  if (newsLoading) return;
+  if (newsUnavailable) {
+    count.textContent = '';
+    grid.innerHTML = '<div class="empty-state">El listado de noticias no está disponible en este momento.</div>';
     return;
   }
-  grid.innerHTML = filtered.map((article, index) => `
-    <article class="news-card ${index === 0 ? 'news-card-featured' : ''}">
+
+  const terms = searchText(newsSearch).split(/\s+/).filter(Boolean);
+  const filtered = articles.filter((article) => {
+    if (activeCategory !== 'todas' && article.category !== activeCategory) return false;
+    const text = searchText([article.title, article.excerpt, article.author_name, categoryLabel(article.category)].join(' '));
+    return terms.every((term) => text.includes(term));
+  });
+  count.textContent = `${filtered.length} ${filtered.length === 1 ? 'noticia' : 'noticias'}`;
+  if (!filtered.length) {
+    const message = terms.length || activeCategory !== 'todas'
+      ? 'No hay noticias que coincidan con los filtros.'
+      : 'Todavía no hay noticias publicadas.';
+    grid.innerHTML = `<div class="empty-state">${message}</div>`;
+    return;
+  }
+  const leadId = terms.length || activeCategory !== 'todas' ? null : filtered[0].id;
+  grid.innerHTML = filtered.map((article) => `
+    <article class="news-card ${article.id === leadId ? 'news-card-featured' : ''}">
       <button class="news-card-click" data-article="${escapeHtml(article.id)}" aria-label="Leer ${escapeHtml(article.title)}"></button>
       <div class="news-image">${article.image_url ? `<img src="${escapeHtml(article.image_url)}" alt="" loading="lazy" />` : `<div class="image-placeholder">${icon('image', 32)}</div>`}<span>${escapeHtml(categoryLabel(article.category))}</span></div>
-      <div class="news-body"><time datetime="${escapeHtml(article.published_at)}">${formatDate(article.published_at)}</time><h3>${escapeHtml(article.title)}</h3><p>${escapeHtml(article.excerpt)}</p><b>Leer noticia ${icon('arrow-right', 16)}</b></div>
+      <div class="news-body"><div class="news-byline"><time datetime="${escapeHtml(article.published_at)}">${formatDate(article.published_at)}</time><span>${escapeHtml(article.author_name)}</span></div><h3>${escapeHtml(article.title)}</h3><p>${escapeHtml(article.excerpt)}</p><b>Leer noticia ${icon('arrow-right', 16)}</b></div>
     </article>
   `).join('');
   createIcons({ icons });
@@ -260,14 +279,16 @@ function renderNews() {
 function openArticle(id) {
   const article = articles.find((item) => String(item.id) === String(id));
   if (!article) return;
+  const articleUrl = new URL(window.location.pathname, window.location.origin);
+  articleUrl.searchParams.set('noticia', article.id);
   document.querySelector('#articleDetail').innerHTML = `
     ${article.image_url ? `<img class="article-cover" src="${escapeHtml(article.image_url)}" alt="" />` : ''}
-    <div class="article-content"><span class="article-category">${escapeHtml(categoryLabel(article.category))}</span><h2>${escapeHtml(article.title)}</h2><div class="article-meta">${formatDate(article.published_at)} · ${escapeHtml(article.author_name)}</div><p class="article-lead">${escapeHtml(article.excerpt)}</p><div class="article-text">${escapeHtml(article.content).replace(/\n/g, '<br />')}</div></div>`;
+    <div class="article-content"><span class="article-category">${escapeHtml(categoryLabel(article.category))}</span><h2>${escapeHtml(article.title)}</h2><div class="article-meta">${formatDate(article.published_at)} · ${escapeHtml(article.author_name)}</div><p class="article-lead">${escapeHtml(article.excerpt)}</p><div class="article-text">${escapeHtml(article.content).replace(/\n/g, '<br />')}</div><button type="button" class="button button-small button-outline article-share" data-copy-link="${escapeHtml(articleUrl.href)}">Copiar enlace de la noticia</button></div>`;
   openDialog(document.querySelector('#articleModal'));
 }
 
 function renderArticleForm(article = null) {
-  const selectedStatus = article?.status || 'published';
+  const selectedStatus = article?.status || 'draft';
   const title = article ? 'Editar noticia' : 'Nueva noticia';
   return `<div class="editor-head"><div><p class="eyebrow">Panel editorial</p><h2>${title}</h2><p>Sesión de ${escapeHtml(currentEditor.profile.display_name)}</p></div>${article ? `<button class="button button-small button-outline" type="button" id="backToArticles">${icon('arrow-right', 17)} Volver al listado</button>` : ''}</div>
     <form id="articleForm" class="form">
@@ -276,7 +297,7 @@ function renderArticleForm(article = null) {
       <label>Contenido<textarea name="content" rows="8" minlength="30" maxlength="30000" required>${escapeHtml(article?.content || '')}</textarea></label>
       ${article?.image_url ? `<div class="current-image"><img src="${escapeHtml(article.image_url)}" alt="Portada actual" /><span>Portada actual · elige otra imagen solo si deseas reemplazarla.</span></div>` : ''}
       <label class="upload-field">${icon('upload')}<span><strong>${article ? 'Reemplazar portada (opcional)' : 'Imagen de portada'}</strong><small>JPG, PNG o WebP · máximo 8 MB</small></span><input name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
-      <div class="form-actions"><label>Estado<select name="status"><option value="published" ${selectedStatus === 'published' ? 'selected' : ''}>Publicar ahora</option><option value="draft" ${selectedStatus === 'draft' ? 'selected' : ''}>Guardar borrador</option></select></label><button class="button button-primary" type="submit">${icon('send', 18)} ${article ? 'Guardar cambios' : 'Guardar noticia'}</button></div>
+      <div class="form-actions"><label>Estado<select name="status"><option value="draft" ${selectedStatus === 'draft' ? 'selected' : ''}>Guardar borrador</option><option value="published" ${selectedStatus === 'published' ? 'selected' : ''}>Publicar ahora</option></select></label><button class="button button-primary" type="submit">${icon('send', 18)} ${article ? 'Guardar cambios' : 'Guardar noticia'}</button></div>
       <p class="form-error" id="articleError"></p>
     </form>`;
 }
@@ -309,10 +330,23 @@ document.addEventListener('click', async (event) => {
   const articleButton = target.closest('[data-article]');
   if (articleButton) openArticle(articleButton.dataset.article);
 
+  const copyLink = target.closest('[data-copy-link]');
+  if (copyLink) {
+    try {
+      await navigator.clipboard.writeText(copyLink.dataset.copyLink);
+      copyLink.textContent = 'Enlace copiado';
+    } catch {
+      window.prompt('Copia el enlace de la noticia', copyLink.dataset.copyLink);
+    }
+  }
+
   const filter = target.closest('[data-category]');
   if (filter) {
     activeCategory = filter.dataset.category;
-    document.querySelectorAll('.filter').forEach((item) => item.classList.toggle('active', item === filter));
+    document.querySelectorAll('.filter').forEach((item) => {
+      item.classList.toggle('active', item === filter);
+      item.setAttribute('aria-pressed', String(item === filter));
+    });
     renderNews();
   }
 
@@ -440,7 +474,7 @@ document.addEventListener('submit', async (event) => {
         form.reset();
       }
       let feedRefreshFailed = false;
-      try { articles = await listPublishedNews(); renderNews(); }
+      try { articles = await listPublishedNews(); newsUnavailable = false; renderNews(); }
       catch { feedRefreshFailed = true; }
       toast(`${changes.status === 'published' ? 'Noticia publicada.' : 'Borrador guardado.'}${feedRefreshFailed ? ' Recarga la página para actualizar la lista.' : ''}`, 'success');
     } catch { error.textContent = 'No se pudo guardar la noticia. Revisa los datos o los permisos de la cuenta.'; }
@@ -449,6 +483,10 @@ document.addEventListener('submit', async (event) => {
 });
 
 const menuButton = document.querySelector('#menuButton');
+document.querySelector('#newsSearch').addEventListener('input', (event) => {
+  newsSearch = event.target.value;
+  renderNews();
+});
 menuButton.addEventListener('click', () => {
   const open = document.querySelector('#navLinks').classList.toggle('open');
   menuButton.setAttribute('aria-expanded', String(open));
@@ -475,5 +513,13 @@ if (supabase) {
   });
 }
 
-try { articles = await listPublishedNews(); renderNews(); }
-catch { document.querySelector('#newsGrid').innerHTML = '<div class="empty-state">No fue posible cargar las noticias. Intenta nuevamente más tarde.</div>'; }
+try { articles = await listPublishedNews(); }
+catch { newsUnavailable = true; }
+newsLoading = false;
+renderNews();
+
+const requestedArticle = new URLSearchParams(window.location.search).get('noticia');
+if (requestedArticle && !passwordSetupRequired) {
+  if (articles.some((article) => article.id === requestedArticle)) openArticle(requestedArticle);
+  else toast(newsUnavailable ? 'El listado de noticias no está disponible.' : 'Esta noticia ya no está disponible.');
+}

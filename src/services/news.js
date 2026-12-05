@@ -13,7 +13,7 @@ export async function listPublishedNews() {
     .order('published_at', { ascending: false });
 
   if (error) throw error;
-  return data.length ? data : fallbackNews;
+  return data;
 }
 
 export async function listOwnArticles(editor) {
