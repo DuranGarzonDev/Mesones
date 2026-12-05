@@ -129,7 +129,7 @@ export async function publishArticle(values, imageFile, editor) {
       image_url: imageUrl,
       image_path: imagePath,
       status: values.status,
-      published_at: values.status === 'published' ? new Date().toISOString() : null,
+      published_at: values.status === 'published' ? values.publishAt ?? new Date().toISOString() : null,
     })
     .select('id')
     .single();
@@ -163,7 +163,8 @@ export async function updateArticle(id, values, imageFile, editor, previousArtic
     category: values.category,
     status: values.status,
     published_at: values.status === 'published'
-      ? (previousArticle.status === 'published' ? previousArticle.published_at : new Date().toISOString())
+      ? (values.publishAt ?? (previousArticle.status === 'published' && Date.parse(previousArticle.published_at) <= Date.now()
+        ? previousArticle.published_at : new Date().toISOString()))
       : null,
   };
   if (imagePath) {

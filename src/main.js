@@ -29,7 +29,9 @@ const webColegiosLink = (() => {
     return url.protocol === 'https:' ? url.href : '';
   } catch { return ''; }
 })();
-const formatDate = (value) => new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(value));
+const formatDate = (value) => new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Bogota' }).format(new Date(value));
+const scheduled = (article) => article?.status === 'published' && Date.parse(article.published_at) > Date.now();
+const colombianDateTime = (value) => new Date(Date.parse(value) - 5 * 3600000).toISOString().slice(0, 16);
 const icon = (name, size = 20) => `<i data-lucide="${name}" width="${size}" height="${size}" aria-hidden="true"></i>`;
 
 document.querySelector('#app').innerHTML = `
@@ -71,9 +73,8 @@ document.querySelector('#app').innerHTML = `
 
   <main id="contenido">
     <section class="hero">
-      <div class="hero-media" role="img" aria-label="Estudiantes de la Institución Educativa Rural Los Mesones"></div>
-      <div class="hero-overlay"></div>
-      <div class="container hero-content">
+      <div class="container hero-layout">
+        <div class="hero-content">
         <p class="eyebrow light">${icon('newspaper', 18)} Periódico escolar · Teorama</p>
         <h1>Noticias de <em>Los Mesones</em></h1>
         <p class="hero-lead">Noticias, eventos e historias de nuestra comunidad educativa rural.</p>
@@ -81,8 +82,12 @@ document.querySelector('#app').innerHTML = `
           <a class="button button-primary" href="#noticias">Ver noticias ${icon('arrow-right', 18)}</a>
           <a class="button button-ghost" href="#institucion">Conocer la institución</a>
         </div>
+        </div>
+        <figure class="hero-photo">
+          <img src="./assets/foto-estudiantes.jpg" alt="Estudiantes de la Institución Educativa Rural Los Mesones" fetchpriority="high" />
+          <figcaption>Institución Educativa Rural Los Mesones</figcaption>
+        </figure>
       </div>
-      <div class="hero-seal"><img src="./assets/logo.png" alt="" /></div>
     </section>
 
     <section class="section news-section" id="noticias">
@@ -153,7 +158,7 @@ document.querySelector('#app').innerHTML = `
 
   <footer class="footer">
     <div class="container footer-grid">
-      <div class="footer-brand"><img src="./assets/logo_blanco.png" alt="Escudo de ${school.shortName}" /><div><strong>${school.name}</strong><p>Educación rural con calidad, inclusión y compromiso social.</p></div></div>
+      <div class="footer-brand"><img src="./assets/logo.png" alt="Escudo de ${school.shortName}" /><div><strong>${school.name}</strong><p>Periódico escolar de Teorama, Norte de Santander</p></div></div>
       <div><h3>Contacto</h3><a href="mailto:${school.email}">${school.email}</a><a href="tel:+573176184560">+57 ${school.phone}</a><span>${school.address}</span></div>
       <div><h3>Navegación</h3><a href="#noticias">Noticias</a><a href="#institucion">Institución</a><a href="#servicios">Servicios</a></div>
     </div>
@@ -288,7 +293,7 @@ function openArticle(id) {
 }
 
 function renderArticleForm(article = null) {
-  const selectedStatus = article?.status || 'draft';
+  const selectedStatus = scheduled(article) ? 'scheduled' : article?.status || 'draft';
   const title = article ? 'Editar noticia' : 'Nueva noticia';
   return `<div class="editor-head"><div><p class="eyebrow">Panel editorial</p><h2>${title}</h2><p>Sesión de ${escapeHtml(currentEditor.profile.display_name)}</p></div>${article ? `<button class="button button-small button-outline" type="button" id="backToArticles">${icon('arrow-right', 17)} Volver al listado</button>` : ''}</div>
     <form id="articleForm" class="form">
@@ -297,7 +302,8 @@ function renderArticleForm(article = null) {
       <label>Contenido<textarea name="content" rows="8" minlength="30" maxlength="30000" required>${escapeHtml(article?.content || '')}</textarea></label>
       ${article?.image_url ? `<div class="current-image"><img src="${escapeHtml(article.image_url)}" alt="Portada actual" /><span>Portada actual · elige otra imagen solo si deseas reemplazarla.</span></div>` : ''}
       <label class="upload-field">${icon('upload')}<span><strong>${article ? 'Reemplazar portada (opcional)' : 'Imagen de portada'}</strong><small>JPG, PNG o WebP · máximo 8 MB</small></span><input name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
-      <div class="form-actions"><label>Estado<select name="status"><option value="draft" ${selectedStatus === 'draft' ? 'selected' : ''}>Guardar borrador</option><option value="published" ${selectedStatus === 'published' ? 'selected' : ''}>Publicar ahora</option></select></label><button class="button button-primary" type="submit">${icon('send', 18)} ${article ? 'Guardar cambios' : 'Guardar noticia'}</button></div>
+      <div class="form-actions"><label>Estado<select name="status"><option value="draft" ${selectedStatus === 'draft' ? 'selected' : ''}>Guardar borrador</option><option value="published" ${selectedStatus === 'published' ? 'selected' : ''}>Publicar ahora</option><option value="scheduled" ${selectedStatus === 'scheduled' ? 'selected' : ''}>Programar publicación</option></select></label><button class="button button-primary" type="submit">${icon('send', 18)} ${article ? 'Guardar cambios' : 'Guardar noticia'}</button></div>
+      <label id="publicationSchedule" ${selectedStatus === 'scheduled' ? '' : 'hidden'}>Fecha y hora de Colombia<input name="publishAt" type="datetime-local" ${selectedStatus === 'scheduled' ? `required value="${colombianDateTime(article.published_at)}"` : 'disabled'} /></label>
       <p class="form-error" id="articleError"></p>
     </form>`;
 }
@@ -305,7 +311,14 @@ function renderArticleForm(article = null) {
 function renderArticleManager() {
   const entries = manageLoading ? '<div class="editor-empty">Cargando tus noticias…</div>'
     : manageError ? '<div class="editor-empty">No fue posible cargar tus noticias. Intenta nuevamente.</div>'
-      : ownedArticles.length ? ownedArticles.map((article) => `<article class="managed-article"><div><span class="article-status ${article.status}">${article.status === 'draft' ? 'Borrador' : 'Publicada'}</span><h3>${escapeHtml(article.title)}</h3><p>Actualizada: ${formatDate(article.updated_at)}</p></div><button class="button button-small button-outline" type="button" data-edit-article="${escapeHtml(article.id)}">Editar ${icon('arrow-right', 16)}</button></article>`).join('')
+      : ownedArticles.length ? ownedArticles.map((article) => {
+        const isScheduled = scheduled(article);
+        const status = isScheduled ? 'Programada' : article.status === 'draft' ? 'Borrador' : 'Publicada';
+        const when = isScheduled
+          ? `Publicación: ${formatDate(article.published_at)}, ${colombianDateTime(article.published_at).slice(-5)} (Colombia)`
+          : `Actualizada: ${formatDate(article.updated_at)}`;
+        return `<article class="managed-article"><div><span class="article-status ${isScheduled ? 'scheduled' : article.status}">${status}</span><h3>${escapeHtml(article.title)}</h3><p>${when}</p></div><button class="button button-small button-outline" type="button" data-edit-article="${escapeHtml(article.id)}">Editar ${icon('arrow-right', 16)}</button></article>`;
+      }).join('')
         : '<div class="editor-empty">Aún no tienes noticias ni borradores guardados.</div>';
   return `<div class="editor-head"><div><p class="eyebrow">Panel editorial</p><h2>Editar y ver borradores</h2><p>Solo aparecen las noticias creadas por tu cuenta.</p></div><button class="button button-small button-outline" type="button" id="newArticleFromManager">${icon('newspaper', 17)} Crear noticia</button></div><div class="managed-list">${entries}</div>`;
 }
@@ -421,6 +434,17 @@ document.addEventListener('click', async (event) => {
   }
 });
 
+function syncPublicationSchedule(form) {
+  const showDate = form.elements.status.value === 'scheduled';
+  form.querySelector('#publicationSchedule').hidden = !showDate;
+  form.elements.publishAt.disabled = !showDate;
+  form.elements.publishAt.required = showDate;
+}
+
+document.addEventListener('change', (event) => {
+  if (event.target.matches('#articleForm select[name="status"]')) syncPublicationSchedule(event.target.form);
+});
+
 document.addEventListener('submit', async (event) => {
   if (event.target.id === 'loginForm') {
     event.preventDefault();
@@ -458,7 +482,17 @@ document.addEventListener('submit', async (event) => {
     const form = event.target; const button = form.querySelector('button[type="submit"]'); const error = form.querySelector('#articleError'); const values = new FormData(form);
     button.disabled = true; button.textContent = 'Guardando…'; error.textContent = '';
     try {
-      const changes = { title: values.get('title').trim(), excerpt: values.get('excerpt').trim(), content: values.get('content').trim(), category: values.get('category'), status: values.get('status') };
+      const mode = values.get('status');
+      let publishAt = null;
+      if (mode === 'scheduled') {
+        const instant = Date.parse(`${values.get('publishAt')}:00-05:00`);
+        if (!Number.isFinite(instant) || instant <= Date.now()) {
+          error.textContent = 'Elige una fecha y hora futura en el horario de Colombia.';
+          return;
+        }
+        publishAt = new Date(instant).toISOString();
+      }
+      const changes = { title: values.get('title').trim(), excerpt: values.get('excerpt').trim(), content: values.get('content').trim(), category: values.get('category'), status: mode === 'draft' ? 'draft' : 'published', publishAt };
       const image = values.get('image')?.size ? values.get('image') : null;
       if (editingArticleId) {
         const previousArticle = ownedArticles.find((article) => article.id === editingArticleId);
@@ -472,11 +506,13 @@ document.addEventListener('submit', async (event) => {
       } else {
         await publishArticle(changes, image, currentEditor);
         form.reset();
+        syncPublicationSchedule(form);
       }
       let feedRefreshFailed = false;
       try { articles = await listPublishedNews(); newsUnavailable = false; renderNews(); }
       catch { feedRefreshFailed = true; }
-      toast(`${changes.status === 'published' ? 'Noticia publicada.' : 'Borrador guardado.'}${feedRefreshFailed ? ' Recarga la página para actualizar la lista.' : ''}`, 'success');
+      const message = publishAt ? 'Publicación programada.' : changes.status === 'published' ? 'Noticia publicada.' : 'Borrador guardado.';
+      toast(`${message}${feedRefreshFailed ? ' Recarga la página para actualizar la lista.' : ''}`, 'success');
     } catch { error.textContent = 'No se pudo guardar la noticia. Revisa los datos o los permisos de la cuenta.'; }
     finally { if (button.isConnected) { button.disabled = false; button.innerHTML = `${icon('send', 18)} ${editingArticleId ? 'Guardar cambios' : 'Guardar noticia'}`; createIcons({ icons }); } }
   }

@@ -17,6 +17,10 @@ La Publishable key es apta para frontend; las políticas RLS son la barrera de a
 - Las imágenes de portada se alojan en un bucket público. Usa únicamente imágenes aptas para difusión, incluso si la noticia todavía está en borrador.
 - Sustituye la URL y la clave publicable también en GitHub Actions, vuelve a desplegar y verifica lectura pública, inicio de sesión, guardado de borrador y publicación.
 
+## Publicaciones programadas
+
+Las noticias programadas guardan la fecha de salida en `published_at`. La política pública permite leerlas cuando `published_at <= now()`, sin un trabajo Cron. El panel recibe la fecha y hora de Colombia (UTC−05:00) y la guarda como un instante UTC. En una pestaña ya abierta, recarga la página para actualizar el listado.
+
 ## Autorizar otro editor
 
 1. Abre **Authentication → Users → Add user → Send invitation** e introduce el correo de la persona.
