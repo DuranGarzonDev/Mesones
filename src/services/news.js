@@ -79,7 +79,7 @@ export async function updatePassword(password) {
   if (error) throw error;
 }
 
-async function optimizeImage(file) {
+export async function optimizeImage(file) {
   if (!file) return null;
   if (!file.type.startsWith('image/')) throw new Error('Selecciona un archivo de imagen válido.');
   if (file.size > 8 * 1024 * 1024) throw new Error('La imagen no puede superar 8 MB.');

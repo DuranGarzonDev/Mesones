@@ -119,26 +119,6 @@ h1 em, h2 em { color: var(--forest-700); font-style: italic; font-weight: 600; }
 .loading, .empty-state { grid-column: 1 / -1; min-height: 220px; display: grid; place-items: center; color: var(--muted); background: var(--cream); border: 1px dashed #cbd6cf; }
 
 .institution-section { background: var(--cream); }
-.institution-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 6rem; align-items: center; }
-.institution-copy > p:not(.eyebrow) { color: var(--muted); }
-blockquote { margin: 2rem 0 0; padding: 1.3rem 1.5rem; color: var(--forest-900); background: var(--paper); border-left: 4px solid var(--gold); }
-blockquote p { margin: .4rem 0 0; font: 600 1.08rem var(--serif); }
-.purpose-cards { display: grid; grid-template-columns: repeat(3, 1fr); align-items: stretch; box-shadow: var(--shadow); }
-.purpose-card { position: relative; min-height: 325px; padding: 2rem 1.4rem; background: var(--white); border-right: 1px solid var(--line); }
-.purpose-card.featured { color: var(--white); background: var(--forest-800); transform: translateY(-22px); }
-.purpose-card > span { position: absolute; right: 1rem; top: .8rem; color: #cbd5ce; font: 700 2rem var(--serif); }
-.purpose-card > svg { color: var(--gold); margin-top: 3rem; }
-.purpose-card h3 { margin: 1.25rem 0 .7rem; color: var(--forest-900); font: 700 1.3rem/1.15 var(--serif); }
-.purpose-card.featured h3 { color: var(--white); }
-.purpose-card p { color: var(--muted); font-size: .86rem; }
-.purpose-card.featured p { color: #d4e1db; }
-
-.values-section { color: var(--white); background: var(--forest-900); }
-.values-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8rem; align-items: center; }
-.values-section h2 { color: var(--white); }
-.value-list { display: grid; grid-template-columns: 1fr 1fr; }
-.value-list span { padding: 1.3rem .5rem; border-bottom: 1px solid rgba(255,255,255,.18); font: 600 1.15rem var(--serif); }
-.value-list b { margin-right: .8rem; color: var(--gold); font: 600 .75rem var(--sans); }
 .services-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
 .service-card { padding: 1.65rem; background: var(--cream); border-top: 3px solid transparent; transition: border-color .2s, transform .2s; }
 .service-card:hover { transform: translateY(-4px); border-color: var(--gold); }
@@ -224,7 +204,6 @@ blockquote p { margin: .4rem 0 0; font: 600 1.08rem var(--serif); }
   .editor-nav, .profile-controls { align-items: stretch; }
   .profile-menu { left: 0; right: auto; }
   .news-grid { grid-template-columns: 1fr 1fr; }
-  .institution-grid { grid-template-columns: 1fr; gap: 4rem; }
   .services-grid { grid-template-columns: 1fr 1fr; }
 }
 
@@ -242,14 +221,10 @@ blockquote p { margin: .4rem 0 0; font: 600 1.08rem var(--serif); }
   .hero-layout { grid-template-columns: 1fr; }
   .hero h1 { max-width: 12ch; font-size: clamp(2.7rem, 11vw, 4rem); }
   .hero-actions { align-items: stretch; flex-direction: column; }
-  .news-grid, .values-grid, .footer-grid { grid-template-columns: 1fr; }
+  .news-grid, .footer-grid { grid-template-columns: 1fr; }
   .section { padding: 78px 0; }
   .news-card-featured .news-image, .news-image { height: 240px; }
   .news-card-featured { grid-template-columns: 1fr; }
-  .purpose-cards { grid-template-columns: 1fr; }
-  .purpose-card { min-height: auto; }
-  .purpose-card.featured { transform: none; }
-  .values-grid { gap: 2rem; }
   .services-grid { grid-template-columns: 1fr; }
   .service-card p { min-height: auto; }
   .webcolegios-card { align-items: flex-start; flex-wrap: wrap; }
@@ -265,4 +240,70 @@ blockquote p { margin: .4rem 0 0; font: 600 1.08rem var(--serif); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+}
+
+.brand-mark { background: #eef3ff; border-radius: 1rem; }
+.brand strong { font: 850 clamp(1.15rem, 2.4vw, 1.7rem)/1 var(--sans); letter-spacing: -.07em; }
+.brand strong .brand-dot { display: inline; color: #3061c8; }
+.brand small { font-size: .69rem; letter-spacing: .055em; text-transform: none; }
+.hero { background: #eef3ff; border: 0; }
+.hero-layout { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: clamp(.85rem, 2.5vw, 2rem); }
+.hero-photo { position: relative; isolation: isolate; border-radius: 1.55rem; overflow: hidden; }
+.hero-photo img { aspect-ratio: 5 / 3; object-position: center 45%; }
+.hero-photo figcaption { position: absolute; inset: auto 0 0; padding: clamp(1.1rem, 4vw, 3rem); padding-top: 3rem; background: linear-gradient(transparent, #0b1734eb); color: white; }
+.hero-photo figcaption p { margin: 0 0 .35rem; font-weight: 750; font-size: clamp(.75rem, 1.5vw, 1rem); }
+.hero h1 { font: 850 clamp(2rem, 5vw, 4.6rem)/.96 var(--sans); letter-spacing: -.065em; }
+.hero-paths { display: grid; gap: .8rem; }
+.hero-paths a { display: grid; align-items: center; grid-template-columns: auto 1fr auto; gap: .75rem; min-width: 0; padding: clamp(.8rem, 1.8vw, 1.45rem); background: #fff; color: var(--forest-900); border-radius: 1rem; box-shadow: 0 5px 20px #1429540c; }
+.hero-paths a:nth-child(2) { background: #ffdf80; }
+.hero-paths a:nth-child(3) { background: #d6f4e8; }
+.hero-paths a:hover, .hero-paths a:focus-visible { outline: 2px solid var(--forest-700); }
+.hero-paths strong, .hero-paths small { display: block; }
+.hero-paths strong { font-size: clamp(1rem, 2vw, 1.35rem); line-height: 1.15; }
+.hero-paths small { margin-top: .2rem; color: #3f506a; }
+
+.gallery-section { background: #eaf0ff; }
+.gallery-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .8rem; }
+.gallery-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.gallery-card { text-align: left; color: var(--forest-900); background: white; border: 0; border-radius: 1rem; padding: 0; overflow: hidden; cursor: pointer; }
+.gallery-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.gallery-card span { display: grid; padding: .8rem 1rem; overflow-wrap: anywhere; }
+.gallery-card small { color: var(--muted); }
+.gallery-card:hover strong { text-decoration: underline; }
+#galleryStatus { color: var(--muted); }
+#galleryStatus:empty { display: none; }
+#galleryMore { margin-top: 1.25rem; }
+.photo-modal { border-radius: 1rem; background: white; }
+#photoDetail img { width: 100%; max-height: 66dvh; object-fit: contain; background: #0b1734; }
+#photoDetail div, .photo-controls { padding: .75rem 1.25rem; }
+#photoDetail h2, #photoDetail p { margin: 0; overflow-wrap: anywhere; }
+.photo-controls { display: flex; justify-content: space-between; gap: .4rem; align-items: center; }
+.form .gallery-consent { display: flex; align-items: flex-start; gap: .55rem; }
+.form .gallery-consent input { width: auto; min-height: auto; margin-top: .28rem; }
+
+.institution-section { background: #fffaf0; }
+.school-explorer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 1rem; }
+.school-options { display: grid; gap: .65rem; }
+.school-options button { display: flex; align-items: center; gap: .65rem; padding: .95rem 1rem; min-height: 54px; background: white; color: #163467; border: 1px solid #d8e1ef; border-radius: .8rem; text-align: left; font-weight: 750; cursor: pointer; }
+.school-options button[aria-pressed="true"] { color: white; background: #244c9a; }
+.school-topic { padding: clamp(1.2rem, 4vw, 2.6rem); background: #ffdf80; border-radius: 1.2rem; color: #18243a; }
+.school-topic h3 { font: 800 clamp(1.45rem, 3vw, 2.25rem)/1.12 var(--sans); margin: 0; letter-spacing: -.03em; }
+.school-topic p { max-width: 52ch; }
+.school-topic a { display: inline-flex; align-items: center; gap: .4rem; font-weight: 750; text-decoration: underline; }
+.values-section { background: #e6f6ef; color: #142b2c; }
+.values-section h2 { color: var(--forest-900); }
+.value-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: .8rem; }
+.value-card { background: white; border: 1px solid #c9e7d7; border-radius: 1rem; }
+.value-card summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: .5rem; min-height: 64px; padding: .85rem 1rem; font-weight: 800; }
+.value-card summary::-webkit-details-marker { display: none; }
+.value-card[open] summary svg { transform: rotate(180deg); }
+.value-card p { padding: 0 1rem 1rem; margin: 0; }
+
+@media (max-width: 760px) {
+  .hero-layout, .school-explorer { grid-template-columns: 1fr; }
+  .gallery-grid, .value-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 420px) {
+  .value-list { grid-template-columns: 1fr; }
+  .gallery-card span { padding: .6rem; }
 }

@@ -4,6 +4,8 @@ import { createIcons, ArrowRight, BookOpen, CalendarDays, Check, ChevronDown, Ci
 import { categories, school } from './config.js';
 import { getCurrentEditor, listOwnArticles, listPublishedNews, publishArticle, requestPasswordReset, signIn, signOut, updateArticle, updatePassword } from './services/news.js';
 import { isSupabaseConfigured, supabase } from './lib/supabase.js';
+import { listEventPhotos, uploadEventPhotos } from './services/gallery.js';
+import { schoolTopics, schoolValues } from './school-life.js';
 
 const icons = { ArrowRight, BookOpen, CalendarDays, Check, ChevronDown, CircleUserRound, FileText, GraduationCap, HeartHandshake, Image, Landmark, LogIn, LogOut, Mail, MapPin, Menu, Newspaper, Phone, Quote, Send, ShieldCheck, Sparkles, Sprout, Upload, Users, X };
 let articles = [];
@@ -18,6 +20,9 @@ let editingArticleId = null;
 let lockedScrollY = null;
 let manageLoading = false;
 let manageError = false;
+let galleryPhotos = [];
+let galleryBusy = false;
+let activePhoto = 0;
 const initialAuthType = new URLSearchParams(window.location.hash.slice(1)).get('type')
   || new URLSearchParams(window.location.search).get('type');
 let passwordSetupRequired = initialAuthType === 'invite' || initialAuthType === 'recovery';
@@ -45,11 +50,11 @@ document.querySelector('#app').innerHTML = `
     <nav class="nav container" aria-label="Navegación principal">
       <a class="brand" href="#inicio" aria-label="Inicio — ${school.name}">
         <span class="brand-mark"><img src="./assets/logo.png" alt="Escudo de la Institución Educativa Rural Los Mesones" /></span>
-        <span><strong>Los Mesones</strong><small>Institución Educativa Rural</small></span>
+        <span><strong>Los Mesones<span class="brand-dot" aria-hidden="true">.</span></strong><small>Periódico escolar</small></span>
       </a>
       <button class="icon-button mobile-menu-button" id="menuButton" aria-label="Abrir menú" aria-expanded="false">${icon('menu')}</button>
       <div class="nav-links" id="navLinks">
-        <a href="#inicio">Inicio</a><a href="#noticias">Noticias</a><a href="#institucion">Institución</a><a href="#servicios">Servicios</a>
+        <a href="#noticias">Noticias</a><a href="#galeria">Galería</a><a href="#institucion">Nuestro colegio</a><a href="#servicios">Servicios</a>
         <div class="editor-nav">
           <button class="button button-small button-outline" id="editorButton">${icon('log-in', 17)} Acceso editorial</button>
           <div class="profile-controls" id="profileControls" hidden>
@@ -62,6 +67,7 @@ document.querySelector('#app').innerHTML = `
                 <p id="profileName"></p>
                 <button role="menuitem" data-editor-view="create">${icon('newspaper', 16)} Crear noticia</button>
                 <button role="menuitem" data-editor-view="manage">${icon('file-text', 16)} Editar y ver borradores</button>
+                <button role="menuitem" data-editor-view="gallery">${icon('upload', 16)} Subir fotos</button>
                 <button role="menuitem" id="logoutButton">${icon('log-out', 16)} Cerrar sesión</button>
               </div>
             </div>
@@ -74,19 +80,15 @@ document.querySelector('#app').innerHTML = `
   <main id="contenido">
     <section class="hero">
       <div class="container hero-layout">
-        <div class="hero-content">
-        <p class="eyebrow light">${icon('newspaper', 18)} Periódico escolar · Teorama</p>
-        <h1>Noticias de <em>Los Mesones</em></h1>
-        <p class="hero-lead">Noticias, eventos e historias de nuestra comunidad educativa rural.</p>
-        <div class="hero-actions">
-          <a class="button button-primary" href="#noticias">Ver noticias ${icon('arrow-right', 18)}</a>
-          <a class="button button-ghost" href="#institucion">Conocer la institución</a>
-        </div>
-        </div>
         <figure class="hero-photo">
           <img src="./assets/foto-estudiantes.jpg" alt="Estudiantes de la Institución Educativa Rural Los Mesones" fetchpriority="high" />
-          <figcaption>Institución Educativa Rural Los Mesones</figcaption>
+          <figcaption><p>Teorama, Norte de Santander</p><h1>Así se vive<br />Los Mesones</h1></figcaption>
         </figure>
+        <div class="hero-paths" aria-label="Explorar el periódico">
+          <a href="#noticias">${icon('newspaper', 24)}<span><strong>Lee las noticias</strong><small>Historias y novedades del colegio</small></span>${icon('arrow-right', 18)}</a>
+          <a href="#galeria">${icon('image', 24)}<span><strong>Mira las fotos</strong><small>Momentos de nuestros eventos</small></span>${icon('arrow-right', 18)}</a>
+          <a href="#servicios">${icon('users', 24)}<span><strong>Para las familias</strong><small>Matrículas, certificados y contacto</small></span>${icon('arrow-right', 18)}</a>
+        </div>
       </div>
     </section>
 
@@ -109,28 +111,29 @@ document.querySelector('#app').innerHTML = `
       </div>
     </section>
 
+    <section class="section gallery-section" id="galeria">
+      <div class="container">
+        <div class="gallery-heading"><div class="section-heading"><h2>El colegio en fotos</h2><p>Recuerdos de actividades, encuentros y celebraciones.</p></div><button type="button" class="button button-outline" data-editor-view="gallery" id="galleryUpload" hidden>${icon('upload', 18)} Subir fotos</button></div>
+        <div class="gallery-grid" id="galleryGrid" aria-busy="true"></div>
+        <p id="galleryStatus" role="status">Cargando fotografías…</p>
+        <button type="button" class="button button-outline" id="galleryMore" hidden>Ver más fotos</button>
+      </div>
+    </section>
+
     <section class="section institution-section" id="institucion">
-      <div class="container institution-grid">
-        <div class="institution-copy">
-          <p class="eyebrow">${icon('landmark', 18)} Nuestra identidad</p>
-          <h2>Una escuela conectada con su <em>entorno</em></h2>
-          <p>La Institución Educativa Rural Los Mesones ofrece educación formal en los niveles de preescolar, básica y media. Su propuesta busca responder a las necesidades del territorio y preparar a los estudiantes para la vida, el trabajo y la continuidad de sus estudios.</p>
-          <blockquote>${icon('quote', 28)}<p>Educación de calidad, incluyente y pertinente para cada estudiante de nuestra comunidad rural.</p></blockquote>
-        </div>
-        <div class="purpose-cards">
-          <article class="purpose-card"><span>01</span>${icon('book-open', 27)}<h3>Aprendizaje significativo</h3><p>Los saberes escolares se relacionan con experiencias reales del entorno.</p></article>
-          <article class="purpose-card featured"><span>02</span>${icon('heart-handshake', 27)}<h3>Formación integral</h3><p>Valores, pensamiento crítico, convivencia y sentido de pertenencia.</p></article>
-          <article class="purpose-card"><span>03</span>${icon('sparkles', 27)}<h3>Innovación pertinente</h3><p>Herramientas y prácticas que fortalecen las oportunidades del campo.</p></article>
+      <div class="container">
+        <div class="section-heading"><h2>Conoce nuestro colegio</h2><p>Explora cómo aprendemos y convivimos en Los Mesones.</p></div>
+        <div class="school-explorer">
+          <div class="school-options" role="group" aria-label="Temas del colegio">${schoolTopics.map(([label, glyph], index) => `<button type="button" aria-controls="schoolTopic" aria-pressed="${index === 0}" data-topic="${index}">${icon(glyph, 23)} ${label}</button>`).join('')}</div>
+          <article class="school-topic" id="schoolTopic" aria-live="polite"><h3>${schoolTopics[0][2]}</h3><p>${schoolTopics[0][3]}</p><a href="#servicios">Consultar servicios ${icon('arrow-right', 16)}</a></article>
         </div>
       </div>
     </section>
 
     <section class="section values-section">
-      <div class="container values-grid">
-        <div><p class="eyebrow light">Principios institucionales</p><h2>Valores para aprender,<br /><em>convivir y servir</em></h2></div>
-        <div class="value-list">
-          <span><b>01</b> Respeto</span><span><b>02</b> Responsabilidad</span><span><b>03</b> Solidaridad</span><span><b>04</b> Honestidad</span><span><b>05</b> Excelencia</span><span><b>06</b> Cuidado del entorno</span>
-        </div>
+      <div class="container">
+        <div class="section-heading"><h2>Así convivimos</h2><p>Abre cada valor para ver cómo practicarlo en el colegio.</p></div>
+        <div class="value-list">${schoolValues.map(([label, example]) => `<details class="value-card"><summary>${label}${icon('chevron-down', 18)}</summary><p>${example}</p></details>`).join('')}</div>
       </div>
     </section>
 
@@ -167,6 +170,7 @@ document.querySelector('#app').innerHTML = `
 
   <dialog class="modal article-modal" id="articleModal"><button class="modal-close" data-close="articleModal" aria-label="Cerrar">${icon('x')}</button><div id="articleDetail"></div></dialog>
   <dialog class="modal editor-modal" id="editorModal"><button class="modal-close" data-close="editorModal" aria-label="Cerrar">${icon('x')}</button><div id="editorContent"></div></dialog>
+  <dialog class="modal photo-modal" id="photoModal" aria-labelledby="photoTitle"><button class="modal-close" data-close="photoModal" aria-label="Cerrar foto">${icon('x')}</button><div id="photoDetail"></div><div class="photo-controls"><button class="button button-outline" type="button" data-photo-step="-1">Anterior</button><span id="photoPosition" role="status"></span><button class="button button-outline" type="button" data-photo-step="1">Siguiente</button></div></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 `;
 
@@ -209,6 +213,7 @@ function renderAuthNavigation() {
   const authenticated = Boolean(currentEditor && !passwordSetupRequired);
   document.querySelector('#editorButton').hidden = authenticated;
   document.querySelector('#profileControls').hidden = !authenticated;
+  document.querySelector('#galleryUpload').hidden = !authenticated;
   document.querySelector('#profileName').textContent = authenticated
     ? currentEditor.profile.display_name : '';
   if (!authenticated) closeProfileMenu();
@@ -227,7 +232,7 @@ async function openEditor(view = 'create') {
   closeMobileMenu();
   currentEditor = await getCurrentEditor();
   renderAuthNavigation();
-  editorView = currentEditor && view === 'manage' ? 'manage' : 'create';
+  editorView = view === 'gallery' || (currentEditor && view === 'manage') ? view : 'create';
   editingArticleId = null;
   manageLoading = editorView === 'manage';
   manageError = false;
@@ -331,6 +336,16 @@ function renderEditor() {
     container.innerHTML = `<div class="modal-header"><span class="modal-icon">${icon('shield-check')}</span><p class="eyebrow">Activación segura</p><h2>Define tu contraseña</h2><p>Crea la contraseña que usarás para ingresar al panel editorial.</p></div><form id="passwordForm" class="form"><label>Nueva contraseña<input name="password" type="password" autocomplete="new-password" minlength="10" required /></label><label>Confirmar contraseña<input name="confirmation" type="password" autocomplete="new-password" minlength="10" required /></label><p class="form-help">Usa al menos 10 caracteres y evita contraseñas reutilizadas.</p><p class="form-error" id="passwordError"></p><button class="button button-primary" type="submit">Guardar contraseña ${icon('arrow-right', 18)}</button></form>`;
   } else if (!currentEditor) {
     container.innerHTML = `<div class="modal-header"><span class="modal-icon">${icon('log-in')}</span><p class="eyebrow">Área restringida</p><h2>Acceso editorial</h2><p>Ingresa con una cuenta autorizada por la institución.</p></div><form id="loginForm" class="form"><label>Correo institucional<input name="email" type="email" autocomplete="username" required /></label><label>Contraseña<input name="password" type="password" autocomplete="current-password" minlength="8" required /></label><p class="form-error" id="loginError"></p><button class="button button-primary" type="submit">Ingresar ${icon('arrow-right', 18)}</button><button class="text-button" id="resetPasswordButton" type="button">¿Olvidaste tu contraseña?</button></form>`;
+  } else if (editorView === 'gallery') {
+    container.innerHTML = `<div class="modal-header"><h2>Subir fotos a la galería</h2><p>Las fotos serán públicas y aparecerán con el nombre y la fecha del evento.</p></div>
+      <form class="form" id="galleryForm">
+        <div class="form-row"><label>Nombre del evento<input name="eventName" required minlength="2" maxlength="90" /></label><label>Fecha del evento<input name="eventDate" type="date" required /></label></div>
+        <label>Descripción del lote (opcional)<input name="caption" maxlength="180" /></label>
+        <label>Fotos (hasta 6, máximo 8 MB por foto)<input name="photos" type="file" multiple required accept="image/jpeg,image/png,image/webp" /></label>
+        <label class="gallery-consent"><input type="checkbox" required /> Confirmo que el colegio tiene autorización para publicar estas imágenes.</label>
+        <p id="galleryError" class="form-error" role="alert"></p>
+        <button class="button button-primary" type="submit">${icon('upload', 18)} Publicar fotos</button>
+      </form>`;
   } else {
     container.innerHTML = editorView === 'manage' ? renderArticleManager()
       : renderArticleForm(editingArticleId ? ownedArticles.find((article) => article.id === editingArticleId) : null);
@@ -338,8 +353,60 @@ function renderEditor() {
   createIcons({ icons });
 }
 
+const galleryDate = (date) => formatDate(`${date}T12:00:00-05:00`);
+
+async function refreshGallery(append = false) {
+  if (galleryBusy) return;
+  const grid = document.querySelector('#galleryGrid');
+  const status = document.querySelector('#galleryStatus');
+  const more = document.querySelector('#galleryMore');
+  galleryBusy = true;
+  grid.setAttribute('aria-busy', 'true');
+  more.disabled = true;
+  try {
+    const result = await listEventPhotos(append ? galleryPhotos.length : 0);
+    galleryPhotos = append ? [...galleryPhotos, ...result.photos] : result.photos;
+    grid.innerHTML = galleryPhotos.map((photo, index) => `<button type="button" class="gallery-card" data-photo="${index}">
+      <img src="${escapeHtml(photo.url)}" alt="" loading="lazy" />
+      <span><strong>${escapeHtml(photo.event_name)}</strong><small>${galleryDate(photo.event_date)}</small></span>
+    </button>`).join('');
+    status.textContent = galleryPhotos.length ? '' : 'Todavía no hay fotos publicadas.';
+    more.hidden = !result.more;
+  } catch {
+    status.textContent = 'No se pudieron cargar las fotos. Intenta más tarde.';
+  } finally {
+    galleryBusy = false;
+    grid.setAttribute('aria-busy', 'false');
+    more.disabled = false;
+  }
+}
+
+function showGalleryPhoto(index) {
+  const photo = galleryPhotos[index];
+  if (!photo) return;
+  activePhoto = index;
+  document.querySelector('#photoDetail').innerHTML = `<img src="${escapeHtml(photo.url)}" alt="${escapeHtml(photo.caption || photo.event_name)}" />
+    <div><h2 id="photoTitle">${escapeHtml(photo.event_name)}</h2><p>${galleryDate(photo.event_date)}${photo.caption ? ` · ${escapeHtml(photo.caption)}` : ''}</p></div>`;
+  document.querySelector('#photoPosition').textContent = `${index + 1} / ${galleryPhotos.length}`;
+  document.querySelector('[data-photo-step="-1"]').disabled = index === 0;
+  document.querySelector('[data-photo-step="1"]').disabled = index === galleryPhotos.length - 1;
+  openDialog(document.querySelector('#photoModal'));
+}
+
 document.addEventListener('click', async (event) => {
   const target = event.target;
+  const topic = target.closest('[data-topic]');
+  if (topic) {
+    const [, , title, text] = schoolTopics[Number(topic.dataset.topic)];
+    document.querySelectorAll('[data-topic]').forEach((button) => button.setAttribute('aria-pressed', String(button === topic)));
+    document.querySelector('#schoolTopic h3').textContent = title;
+    document.querySelector('#schoolTopic p').textContent = text;
+  }
+  const photo = target.closest('[data-photo]');
+  if (photo) showGalleryPhoto(Number(photo.dataset.photo));
+  const step = target.closest('[data-photo-step]');
+  if (step) showGalleryPhoto(activePhoto + Number(step.dataset.photoStep));
+  if (target.closest('#galleryMore')) await refreshGallery(true);
   const articleButton = target.closest('[data-article]');
   if (articleButton) openArticle(articleButton.dataset.article);
 
@@ -446,6 +513,28 @@ document.addEventListener('change', (event) => {
 });
 
 document.addEventListener('submit', async (event) => {
+  if (event.target.id === 'galleryForm') {
+    event.preventDefault();
+    const form = event.target;
+    const submit = form.querySelector('button[type="submit"]');
+    const error = form.querySelector('#galleryError');
+    const { eventName, eventDate, caption, photos } = form.elements;
+    submit.disabled = true;
+    submit.textContent = 'Publicando…';
+    error.textContent = '';
+    try {
+      await uploadEventPhotos({ files: [...photos.files], eventName: eventName.value.trim(), eventDate: eventDate.value, caption: caption.value.trim() }, currentEditor);
+      form.reset();
+      document.querySelector('#editorModal').close();
+      await refreshGallery();
+      toast('Fotos publicadas en la galería.', 'success');
+    } catch {
+      error.textContent = 'No se completó la carga. Revisa el formato, el tamaño y el límite de 6 fotos.';
+    } finally {
+      submit.disabled = false;
+      submit.textContent = 'Publicar fotos';
+    }
+  }
   if (event.target.id === 'loginForm') {
     event.preventDefault();
     const form = event.target; const button = form.querySelector('button'); const error = form.querySelector('#loginError');
@@ -533,7 +622,12 @@ document.querySelectorAll('dialog').forEach((dialog) => {
   dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
   dialog.addEventListener('close', unlockPage);
 });
-document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeProfileMenu(); });
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeProfileMenu();
+  if (!document.querySelector('#photoModal').open) return;
+  if (event.key === 'ArrowLeft') showGalleryPhoto(activePhoto - 1);
+  if (event.key === 'ArrowRight') showGalleryPhoto(activePhoto + 1);
+});
 
 if (supabase) {
   supabase.auth.onAuthStateChange((event) => {
@@ -549,6 +643,7 @@ if (supabase) {
   });
 }
 
+void refreshGallery();
 try { articles = await listPublishedNews(); }
 catch { newsUnavailable = true; }
 newsLoading = false;
