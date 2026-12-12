@@ -7,7 +7,7 @@ import { isSupabaseConfigured, supabase } from './lib/supabase.js';
 import { editGalleryPhoto, listEventPhotos, uploadEventPhotos } from './services/gallery.js';
 import { schoolTopics, schoolValues } from './school-life.js';
 import { launchCredits } from './launch-edition.js';
-import { animateArticleCover, bindHeroDepth } from './visual-experiment.js';
+import { animateArticleCover, bindHeroDepth, bindHorizontalSwipe } from './visual-experiment.js';
 
 const icons = { ArrowRight, BookOpen, CalendarDays, Check, ChevronDown, CircleUserRound, FileText, GraduationCap, HeartHandshake, Image, Landmark, LogIn, LogOut, Mail, MapPin, Menu, Newspaper, Phone, Quote, Send, ShieldCheck, Sparkles, Sprout, Upload, Users, X };
 let articles = [];
@@ -106,7 +106,7 @@ document.querySelector('#app').innerHTML = `
 
     <section class="container visual-carousel" id="featureCarousel" aria-labelledby="featureTitle" hidden>
       <div class="feature-heading"><h2 id="featureTitle">Historias para descubrir</h2></div>
-      <div class="feature-stage" id="featureStage"></div>
+      <div class="feature-stage" id="featureStage" role="group" aria-label="Historias destacadas. Usa las flechas para navegar." tabindex="0"></div>
       <div class="feature-controls">
         <button type="button" class="button button-outline" data-feature-step="-1">Anterior</button>
         <span id="featurePosition" role="status"></span>
@@ -352,6 +352,22 @@ function renderFeatureCarousel() {
   document.querySelector('#featurePosition').textContent = `Historia ${featureIndex + 1} de ${items.length}`;
 }
 
+function stepFeature(direction) {
+  featureIndex += direction;
+  renderFeatureCarousel();
+}
+
+const featureStage = document.querySelector('#featureStage');
+bindHorizontalSwipe(featureStage, stepFeature);
+bindHorizontalSwipe(document.querySelector('#photoDetail'), (direction) => showGalleryPhoto(activePhoto + direction),
+  (target) => target.matches('img'));
+featureStage.addEventListener('keydown', (event) => {
+  if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  featureStage.focus({ preventScroll: true });
+  stepFeature(event.key === 'ArrowRight' ? 1 : -1);
+});
+
 function openArticle(id, trigger) {
   const article = articles.find((item) => String(item.id) === String(id));
   if (!article) return;
@@ -553,10 +569,7 @@ document.addEventListener('click', async (event) => {
   const thumbnail = target.closest('[data-photo-index]');
   if (thumbnail) showGalleryPhoto(Number(thumbnail.dataset.photoIndex));
   const featureStep = target.closest('[data-feature-step]');
-  if (featureStep) {
-    featureIndex += Number(featureStep.dataset.featureStep);
-    renderFeatureCarousel();
-  }
+  if (featureStep) stepFeature(Number(featureStep.dataset.featureStep));
   const step = target.closest('[data-photo-step]');
   if (step) showGalleryPhoto(activePhoto + Number(step.dataset.photoStep));
   if (target.closest('#galleryMore')) await refreshGallery(true);

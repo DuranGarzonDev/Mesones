@@ -360,6 +360,12 @@ h1 em, h2 em { color: var(--forest-700); font-style: italic; font-weight: 600; }
 .feature-card[data-position="right"] { opacity: .65; transform: translateX(51%) rotateY(-28deg) scale(.86); }
 .feature-controls { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .75rem; }
 .feature-controls [role="status"] { text-align: center; min-width: 7.25rem; }
+.feature-stage, #photoDetail > img { touch-action: pan-y pinch-zoom; }
+@media (pointer: coarse) and (max-width: 767px),
+       (pointer: coarse) and (max-width: 960px) and (max-height: 480px) {
+  .feature-controls .button, .photo-controls .button { display: none; }
+  .photo-controls { justify-content: center; }
+}
 
 .photo-filmstrip { display: flex; gap: .5rem; overflow-x: auto; padding: .4rem 1.25rem 1rem; }
 .photo-filmstrip button { flex: 0 0 76px; padding: 2px; border: 2px solid transparent; border-radius: .5rem; background: var(--cream); cursor: pointer; }

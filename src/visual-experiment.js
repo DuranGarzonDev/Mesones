@@ -23,3 +23,32 @@ export function bindHeroDepth(hero) {
   hero.addEventListener('pointerleave', reset);
   motion.addEventListener('change', reset);
 }
+
+export function bindHorizontalSwipe(surface, onStep, startsOn = () => true) {
+  let start;
+  let ignoreClickUntil = 0;
+  surface.addEventListener('touchstart', (event) => {
+    ignoreClickUntil = 0;
+    const touch = event.touches[0];
+    start = event.touches.length === 1 && startsOn(event.target)
+      ? { id: touch.identifier, x: touch.clientX, y: touch.clientY } : null;
+  }, { passive: true });
+  surface.addEventListener('touchcancel', () => { start = null; }, { passive: true });
+  surface.addEventListener('touchend', (event) => {
+    const from = start;
+    start = null;
+    if (!from || event.touches.length) return;
+    const touch = [...event.changedTouches].find(({ identifier }) => identifier === from.id);
+    if (!touch) return;
+    const dx = touch.clientX - from.x;
+    const dy = touch.clientY - from.y;
+    if (Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
+    ignoreClickUntil = performance.now() + 400;
+    onStep(dx < 0 ? 1 : -1);
+  }, { passive: true });
+  surface.addEventListener('click', (event) => {
+    if (!event.detail || performance.now() >= ignoreClickUntil) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+}
