@@ -2,7 +2,7 @@ import './styles.css';
 import packageInfo from '../package.json';
 import { createIcons, ArrowRight, BookOpen, CalendarDays, Check, ChevronDown, CircleUserRound, FileText, GraduationCap, HeartHandshake, Image, Landmark, LogIn, LogOut, Mail, MapPin, Menu, Newspaper, Phone, Quote, Send, ShieldCheck, Sparkles, Sprout, Upload, Users, X } from 'lucide';
 import { categories, school } from './config.js';
-import { getCurrentEditor, listOwnArticles, listPublishedNews, publishArticle, requestPasswordReset, signIn, signOut, updateArticle, updatePassword } from './services/news.js';
+import { createArticleProposal, decideArticle, getCurrentEditor, listOwnArticles, listPublishedNews, listReviewQueue, requestPasswordReset, signIn, signOut, updateArticle, updatePassword } from './services/news.js';
 import { isSupabaseConfigured, supabase } from './lib/supabase.js';
 import { listEventPhotos, uploadEventPhotos } from './services/gallery.js';
 import { schoolTopics, schoolValues } from './school-life.js';
@@ -16,6 +16,7 @@ let newsUnavailable = false;
 let newsLoading = true;
 let currentEditor = null;
 let ownedArticles = [];
+let reviewQueue = [];
 let editorView = 'create';
 let editingArticleId = null;
 let lockedScrollY = null;
@@ -68,7 +69,8 @@ document.querySelector('#app').innerHTML = `
               <div class="profile-menu" id="profileMenu" role="menu" hidden>
                 <p id="profileName"></p>
                 <button role="menuitem" data-editor-view="create">${icon('newspaper', 16)} Crear noticia</button>
-                <button role="menuitem" data-editor-view="manage">${icon('file-text', 16)} Editar y ver borradores</button>
+                <button role="menuitem" data-editor-view="manage">${icon('file-text', 16)} Mis propuestas</button>
+                <button role="menuitem" data-editor-view="review" id="reviewMenuItem" hidden>${icon('check', 16)} Revisar propuestas</button>
                 <button role="menuitem" data-editor-view="gallery">${icon('upload', 16)} Subir fotos</button>
                 <button role="menuitem" id="logoutButton">${icon('log-out', 16)} Cerrar sesión</button>
               </div>
@@ -220,6 +222,8 @@ function renderAuthNavigation() {
   const authenticated = Boolean(currentEditor && !passwordSetupRequired);
   document.querySelector('#editorButton').hidden = authenticated;
   document.querySelector('#profileControls').hidden = !authenticated;
+  document.querySelector('#reviewMenuItem').hidden = !authenticated || currentEditor.profile.role !== 'admin';
+  document.querySelector('#createNewsButton').textContent = authenticated && currentEditor.profile.role === 'admin' ? 'Revisar propuestas' : 'Proponer noticia';
   document.querySelector('#galleryUpload').hidden = !authenticated;
   document.querySelector('#profileName').textContent = authenticated
     ? currentEditor.profile.display_name : '';
@@ -239,14 +243,18 @@ async function openEditor(view = 'create') {
   closeMobileMenu();
   currentEditor = await getCurrentEditor();
   renderAuthNavigation();
-  editorView = view === 'gallery' || (currentEditor && view === 'manage') ? view : 'create';
+  if (view === 'home') view = currentEditor?.profile.role === 'admin' ? 'review' : 'create';
+  editorView = view === 'gallery' || view === 'manage' || (view === 'review' && currentEditor?.profile.role === 'admin') ? view : 'create';
   editingArticleId = null;
-  manageLoading = editorView === 'manage';
+  manageLoading = ['manage', 'review'].includes(editorView);
   manageError = false;
   renderEditor();
   openDialog(document.querySelector('#editorModal'));
   if (manageLoading) {
-    try { ownedArticles = await listOwnArticles(currentEditor); }
+    try {
+      if (editorView === 'review') reviewQueue = await listReviewQueue(currentEditor);
+      else if (currentEditor) ownedArticles = await listOwnArticles(currentEditor);
+    }
     catch { manageError = true; ownedArticles = []; }
     finally { manageLoading = false; renderEditor(); }
   }
@@ -323,8 +331,7 @@ function openArticle(id) {
 }
 
 function renderArticleForm(article = null) {
-  const selectedStatus = scheduled(article) ? 'scheduled' : article?.status || 'draft';
-  const title = article ? 'Editar noticia' : 'Nueva noticia';
+  const title = article ? 'Editar propuesta' : 'Proponer noticia';
   return `<div class="editor-head"><div><p class="eyebrow">Panel editorial</p><h2>${title}</h2><p>Sesión de ${escapeHtml(currentEditor.profile.display_name)}</p></div>${article ? `<button class="button button-small button-outline" type="button" id="backToArticles">${icon('arrow-right', 17)} Volver al listado</button>` : ''}</div>
     <form id="articleForm" class="form">
       <div class="form-row"><label>Título<input name="title" maxlength="120" minlength="8" value="${escapeHtml(article?.title || '')}" required /></label><label>Categoría<select name="category" required>${categories.map((category) => `<option value="${category.value}" ${article?.category === category.value ? 'selected' : ''}>${category.label}</option>`).join('')}</select></label></div>
@@ -332,8 +339,7 @@ function renderArticleForm(article = null) {
       <label>Contenido<textarea name="content" rows="8" minlength="30" maxlength="30000" required>${escapeHtml(article?.content || '')}</textarea></label>
       ${article?.image_url ? `<div class="current-image"><img src="${escapeHtml(article.image_url)}" alt="Portada actual" /><span>Portada actual · elige otra imagen solo si deseas reemplazarla.</span></div>` : ''}
       <label class="upload-field">${icon('upload')}<span><strong>${article ? 'Reemplazar portada (opcional)' : 'Imagen de portada'}</strong><small>JPG, PNG o WebP · máximo 8 MB</small></span><input name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
-      <div class="form-actions"><label>Estado<select name="status"><option value="draft" ${selectedStatus === 'draft' ? 'selected' : ''}>Guardar borrador</option><option value="published" ${selectedStatus === 'published' ? 'selected' : ''}>Publicar ahora</option><option value="scheduled" ${selectedStatus === 'scheduled' ? 'selected' : ''}>Programar publicación</option></select></label><button class="button button-primary" type="submit">${icon('send', 18)} ${article ? 'Guardar cambios' : 'Guardar noticia'}</button></div>
-      <label id="publicationSchedule" ${selectedStatus === 'scheduled' ? '' : 'hidden'}>Fecha y hora de Colombia<input name="publishAt" type="datetime-local" ${selectedStatus === 'scheduled' ? `required value="${colombianDateTime(article.published_at)}"` : 'disabled'} /></label>
+      <div class="form-actions"><button class="button button-outline" type="submit" value="draft">Guardar borrador</button><button class="button button-primary" type="submit" value="pending">${icon('send', 18)} Enviar a revisión</button></div>
       <p class="form-error" id="articleError"></p>
     </form>`;
 }
@@ -343,14 +349,29 @@ function renderArticleManager() {
     : manageError ? '<div class="editor-empty">No fue posible cargar tus noticias. Intenta nuevamente.</div>'
       : ownedArticles.length ? ownedArticles.map((article) => {
         const isScheduled = scheduled(article);
-        const status = isScheduled ? 'Programada' : article.status === 'draft' ? 'Borrador' : 'Publicada';
+        const status = isScheduled ? 'Programada' : ({ draft: 'Borrador', pending: 'En revisión', rejected: 'Rechazada', published: 'Publicada' })[article.status];
         const when = isScheduled
           ? `Publicación: ${formatDate(article.published_at)}, ${colombianDateTime(article.published_at).slice(-5)} (Colombia)`
           : `Actualizada: ${formatDate(article.updated_at)}`;
-        return `<article class="managed-article"><div><span class="article-status ${isScheduled ? 'scheduled' : article.status}">${status}</span><h3>${escapeHtml(article.title)}</h3><p>${when}</p></div><button class="button button-small button-outline" type="button" data-edit-article="${escapeHtml(article.id)}">Editar ${icon('arrow-right', 16)}</button></article>`;
+        return `<article class="managed-article"><div><span class="article-status ${isScheduled ? 'scheduled' : article.status}">${status}</span><h3>${escapeHtml(article.title)}</h3><p>${when}</p>${article.review_note ? `<p>Motivo: ${escapeHtml(article.review_note)}</p>` : ''}</div>${['draft', 'rejected'].includes(article.status) ? `<button class="button button-small button-outline" type="button" data-edit-article="${escapeHtml(article.id)}">Editar ${icon('arrow-right', 16)}</button>` : ''}</article>`;
       }).join('')
         : '<div class="editor-empty">Aún no tienes noticias ni borradores guardados.</div>';
-  return `<div class="editor-head"><div><p class="eyebrow">Panel editorial</p><h2>Editar y ver borradores</h2><p>Solo aparecen las noticias creadas por tu cuenta.</p></div><button class="button button-small button-outline" type="button" id="newArticleFromManager">${icon('newspaper', 17)} Crear noticia</button></div><div class="managed-list">${entries}</div>`;
+  return `<div class="editor-head"><div><p class="eyebrow">Panel editorial</p><h2>Mis propuestas</h2><p>Consulta qué enviaste y el estado de cada noticia.</p></div><button class="button button-small button-outline" type="button" id="newArticleFromManager">${icon('newspaper', 17)} Proponer noticia</button></div><div class="managed-list">${entries}</div>`;
+}
+
+function renderReviews() {
+  const article = reviewQueue.find((item) => item.id === editingArticleId);
+  if (article) return `<div class="editor-head"><div><h2>${escapeHtml(article.title)}</h2><p>Enviada por ${escapeHtml(article.author_name)}</p></div><button type="button" class="button button-outline" data-editor-view="review">Volver a revisión</button></div>
+    <form id="reviewForm" class="form">
+      ${article.image_url ? `<img class="article-cover" src="${escapeHtml(article.image_url)}" alt="" />` : ''}
+      <p><strong>${escapeHtml(categoryLabel(article.category))}</strong> · ${escapeHtml(article.excerpt)}</p><div class="article-text">${escapeHtml(article.content).replace(/\n/g, '<br />')}</div>
+      <label>Programar la publicación (opcional, hora de Colombia)<input type="datetime-local" name="publishAt" /></label>
+      <label>Motivo del rechazo (obligatorio al rechazar)<textarea name="note" maxlength="500" rows="3"></textarea></label>
+      <p class="form-error" id="reviewError" role="alert"></p>
+      <div class="form-actions"><button type="submit" value="reject" class="button button-outline">Rechazar</button><button type="submit" value="approve" class="button button-primary">Aprobar noticia</button></div>
+    </form>`;
+  const entries = reviewQueue.map((item) => `<article class="managed-article"><div><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.author_name)}</p></div><button type="button" class="button button-outline" data-review-id="${escapeHtml(item.id)}">Leer propuesta</button></article>`).join('');
+  return `<div class="editor-head"><div><h2>Revisar propuestas</h2><p>Las propuestas aparecen en la web después de aprobarlas.</p></div></div><div class="managed-list">${manageLoading ? 'Cargando propuestas…' : manageError ? 'No se pudieron cargar las propuestas.' : entries || 'No hay propuestas pendientes.'}</div>`;
 }
 
 function renderEditor() {
@@ -372,7 +393,7 @@ function renderEditor() {
         <button class="button button-primary" type="submit">${icon('upload', 18)} Publicar fotos</button>
       </form>`;
   } else {
-    container.innerHTML = editorView === 'manage' ? renderArticleManager()
+    container.innerHTML = editorView === 'review' ? renderReviews() : editorView === 'manage' ? renderArticleManager()
       : renderArticleForm(editingArticleId ? ownedArticles.find((article) => article.id === editingArticleId) : null);
   }
   createIcons({ icons });
@@ -471,7 +492,7 @@ document.addEventListener('click', async (event) => {
   if (closeButton) document.querySelector(`#${closeButton.dataset.close}`).close();
 
   if (target.closest('#editorButton') || target.closest('#createNewsButton')) {
-    await openEditor('create');
+    await openEditor('home');
   }
 
   if (target.closest('#profileButton')) {
@@ -484,6 +505,13 @@ document.addEventListener('click', async (event) => {
 
   const viewButton = target.closest('[data-editor-view]');
   if (viewButton) await openEditor(viewButton.dataset.editorView);
+
+  const reviewButton = target.closest('[data-review-id]');
+  if (reviewButton && currentEditor?.profile.role === 'admin') {
+    editingArticleId = reviewButton.dataset.reviewId;
+    renderEditor();
+    document.querySelector('#editorModal').scrollTop = 0;
+  }
 
   const editButton = target.closest('[data-edit-article]');
   if (editButton) {
@@ -538,18 +566,36 @@ document.addEventListener('click', async (event) => {
   }
 });
 
-function syncPublicationSchedule(form) {
-  const showDate = form.elements.status.value === 'scheduled';
-  form.querySelector('#publicationSchedule').hidden = !showDate;
-  form.elements.publishAt.disabled = !showDate;
-  form.elements.publishAt.required = showDate;
-}
-
-document.addEventListener('change', (event) => {
-  if (event.target.matches('#articleForm select[name="status"]')) syncPublicationSchedule(event.target.form);
-});
-
 document.addEventListener('submit', async (event) => {
+  if (event.target.id === 'reviewForm') {
+    event.preventDefault();
+    const form = event.target;
+    const error = form.querySelector('#reviewError');
+    const approved = event.submitter?.value === 'approve';
+    const values = new FormData(form);
+    const note = String(values.get('note')).trim();
+    const date = values.get('publishAt');
+    const instant = approved && date ? Date.parse(`${date}:00-05:00`) : null;
+    error.textContent = '';
+    if (!approved && !note) { error.textContent = 'Indica el motivo del rechazo.'; return; }
+    if (instant !== null && (!Number.isFinite(instant) || instant <= Date.now())) {
+      error.textContent = 'Selecciona una fecha futura en el horario de Colombia.';
+      return;
+    }
+    const buttons = [...form.querySelectorAll('button[type="submit"]')];
+    buttons.forEach((button) => { button.disabled = true; });
+    try {
+      await decideArticle(editingArticleId, approved, note || null, instant === null ? null : new Date(instant).toISOString());
+    } catch {
+      error.textContent = 'No se pudo registrar la decisión. Es posible que otra persona ya haya revisado la propuesta.';
+      buttons.forEach((button) => { button.disabled = false; });
+      return;
+    }
+    await openEditor('review');
+    try { articles = await listPublishedNews(); newsUnavailable = false; renderNews(); } catch { /* El siguiente acceso recarga el listado. */ }
+    toast(approved ? 'Noticia aprobada.' : 'Propuesta rechazada.', 'success');
+    return;
+  }
   if (event.target.id === 'galleryForm') {
     event.preventDefault();
     const form = event.target;
@@ -576,7 +622,7 @@ document.addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.target; const button = form.querySelector('button'); const error = form.querySelector('#loginError');
     button.disabled = true; button.textContent = 'Verificando…'; error.textContent = '';
-    try { const values = new FormData(form); currentEditor = await signIn(values.get('email'), values.get('password')); renderAuthNavigation(); renderEditor(); toast('Acceso concedido.', 'success'); }
+    try { const values = new FormData(form); currentEditor = await signIn(values.get('email'), values.get('password')); await openEditor(editorView === 'gallery' ? 'gallery' : 'home'); toast('Acceso concedido.', 'success'); }
     catch { error.textContent = 'No fue posible iniciar sesión. Verifica tus datos y permisos.'; button.disabled = false; button.innerHTML = `Ingresar ${icon('arrow-right', 18)}`; createIcons({ icons }); }
   }
 
@@ -605,42 +651,25 @@ document.addEventListener('submit', async (event) => {
 
   if (event.target.id === 'articleForm') {
     event.preventDefault();
-    const form = event.target; const button = form.querySelector('button[type="submit"]'); const error = form.querySelector('#articleError'); const values = new FormData(form);
-    button.disabled = true; button.textContent = 'Guardando…'; error.textContent = '';
+    const form = event.target; const error = form.querySelector('#articleError'); const values = new FormData(form);
+    const buttons = [...form.querySelectorAll('button[type="submit"]')];
+    buttons.forEach((button) => { button.disabled = true; });
+    error.textContent = '';
     try {
-      const mode = values.get('status');
-      let publishAt = null;
-      if (mode === 'scheduled') {
-        const instant = Date.parse(`${values.get('publishAt')}:00-05:00`);
-        if (!Number.isFinite(instant) || instant <= Date.now()) {
-          error.textContent = 'Elige una fecha y hora futura en el horario de Colombia.';
-          return;
-        }
-        publishAt = new Date(instant).toISOString();
-      }
-      const changes = { title: values.get('title').trim(), excerpt: values.get('excerpt').trim(), content: values.get('content').trim(), category: values.get('category'), status: mode === 'draft' ? 'draft' : 'published', publishAt };
+      const status = event.submitter?.value === 'pending' ? 'pending' : 'draft';
+      const changes = { title: values.get('title').trim(), excerpt: values.get('excerpt').trim(), content: values.get('content').trim(), category: values.get('category'), status };
       const image = values.get('image')?.size ? values.get('image') : null;
       if (editingArticleId) {
         const previousArticle = ownedArticles.find((article) => article.id === editingArticleId);
         if (!previousArticle) throw new Error('La noticia no está disponible.');
         await updateArticle(editingArticleId, changes, image, currentEditor, previousArticle);
-        editingArticleId = null;
-        editorView = 'manage';
-        try { ownedArticles = await listOwnArticles(currentEditor); manageError = false; }
-        catch { ownedArticles = []; manageError = true; }
-        renderEditor();
       } else {
-        await publishArticle(changes, image, currentEditor);
-        form.reset();
-        syncPublicationSchedule(form);
+        await createArticleProposal(changes, image, currentEditor);
       }
-      let feedRefreshFailed = false;
-      try { articles = await listPublishedNews(); newsUnavailable = false; renderNews(); }
-      catch { feedRefreshFailed = true; }
-      const message = publishAt ? 'Publicación programada.' : changes.status === 'published' ? 'Noticia publicada.' : 'Borrador guardado.';
-      toast(`${message}${feedRefreshFailed ? ' Recarga la página para actualizar la lista.' : ''}`, 'success');
+      await openEditor('manage');
+      toast(status === 'pending' ? 'Propuesta enviada a revisión.' : 'Borrador guardado.', 'success');
     } catch { error.textContent = 'No se pudo guardar la noticia. Revisa los datos o los permisos de la cuenta.'; }
-    finally { if (button.isConnected) { button.disabled = false; button.innerHTML = `${icon('send', 18)} ${editingArticleId ? 'Guardar cambios' : 'Guardar noticia'}`; createIcons({ icons }); } }
+    finally { buttons.forEach((button) => { button.disabled = false; }); }
   }
 });
 

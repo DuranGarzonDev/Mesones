@@ -185,6 +185,8 @@ h1 em, h2 em { color: var(--forest-700); font-style: italic; font-weight: 600; }
 .article-status { padding: .2rem .45rem; color: var(--forest-800); background: var(--sage-100); font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
 .article-status.draft { color: #674d13; background: #f5ecd2; }
 .article-status.scheduled { color: #253d78; background: #dfe8ff; }
+.article-status.pending { color: #544419; background: #fff0c1; }
+.article-status.rejected { color: #9c2836; background: #fde7eb; }
 .editor-empty { min-height: 130px; padding: 1rem; display: grid; place-items: center; text-align: center; color: var(--muted); background: var(--cream); border: 1px dashed var(--line); }
 .current-image { display: flex; align-items: center; gap: .8rem; color: var(--muted); font-size: .78rem; }
 .current-image img { width: 100px; height: 64px; object-fit: cover; }

@@ -45,7 +45,11 @@ on conflict (id) do update set
   updated_at = now();
 ```
 
-Usa `editor` para un publicador normal o `admin` para identificar un administrador. Actualmente ambos pueden gestionar únicamente las noticias creadas por su propia cuenta; la diferencia de rol queda preparada para futuras funciones administrativas.
+Usa `editor` para un **proponente** o `admin` para un **aprobador**. Mantén personas distintas para redactar y aprobar. Los visitantes no requieren una cuenta.
+
+- El proponente guarda un borrador o envía la noticia a revisión. En **Mis propuestas** puede ver el estado y corregir una propuesta rechazada.
+- El aprobador abre **Revisar propuestas**, lee el contenido y aprueba o rechaza. Al rechazar debe indicar el motivo. No puede aprobar sus propias propuestas.
+- Las noticias aprobadas aparecen en el sitio desde la fecha de salida. Las portadas nuevas usan el bucket privado `article-covers` y siguen los permisos de lectura de la noticia.
 
 Para suspender el acceso sin eliminar el historial del usuario:
 

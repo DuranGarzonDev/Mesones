@@ -1,31 +1,59 @@
 import { fallbackNews } from '../config.js';
 import { isSupabaseConfigured, supabase } from '../lib/supabase.js';
 
+const covers = 'article-covers';
+const editorialFields = 'id,title,excerpt,content,category,status,published_at,image_url,image_path,updated_at,review_note,author_name,author_id';
+
+async function withCovers(articles) {
+  return Promise.all(articles.map(async (article) => {
+    if (article.image_url || !article.image_path) return article;
+    const { data } = await supabase.storage.from(covers).createSignedUrl(article.image_path, 3600);
+    return { ...article, image_url: data?.signedUrl ?? null };
+  }));
+}
+
 export async function listPublishedNews() {
   if (!isSupabaseConfigured) return fallbackNews;
 
   const { data, error } = await supabase
     .from('articles')
-    .select('id,title,excerpt,content,category,author_name,published_at,image_url,featured')
+    .select('id,title,excerpt,content,category,author_name,published_at,image_url,image_path,featured')
     .eq('status', 'published')
     .lte('published_at', new Date().toISOString())
     .order('featured', { ascending: false })
     .order('published_at', { ascending: false });
 
   if (error) throw error;
-  return data;
+  return withCovers(data);
 }
 
 export async function listOwnArticles(editor) {
   if (!supabase || !editor) throw new Error('Debes iniciar sesión como editor.');
   const { data, error } = await supabase
     .from('articles')
-    .select('id,title,excerpt,content,category,status,published_at,image_url,updated_at')
+    .select(editorialFields)
     .eq('author_id', editor.user.id)
     .neq('status', 'archived')
     .order('updated_at', { ascending: false });
   if (error) throw error;
-  return data;
+  return withCovers(data);
+}
+
+export async function listReviewQueue(editor) {
+  const { data, error } = await supabase.from('articles')
+    .select(editorialFields).eq('status', 'pending').neq('author_id', editor.user.id)
+    .order('updated_at', { ascending: true });
+  if (error) throw error;
+  return withCovers(data);
+}
+
+export async function decideArticle(id, approved, note, publishAt) {
+  const { error } = await supabase.from('articles').update({
+    status: approved ? 'published' : 'rejected',
+    review_note: note,
+    published_at: publishAt,
+  }).eq('id', id).eq('status', 'pending').select('id').single();
+  if (error) throw error;
 }
 
 export async function signIn(email, password) {
@@ -101,20 +129,18 @@ export async function optimizeImage(file) {
   });
 }
 
-export async function publishArticle(values, imageFile, editor) {
+export async function createArticleProposal(values, imageFile, editor) {
   if (!supabase || !editor) throw new Error('Debes iniciar sesión como editor.');
 
-  let imageUrl = null;
   let imagePath = null;
   const imageBlob = await optimizeImage(imageFile);
 
   if (imageBlob) {
     imagePath = `${editor.user.id}/${crypto.randomUUID()}.webp`;
     const { error: uploadError } = await supabase.storage
-      .from('news-images')
+      .from(covers)
       .upload(imagePath, imageBlob, { contentType: 'image/webp', upsert: false });
     if (uploadError) throw uploadError;
-    imageUrl = supabase.storage.from('news-images').getPublicUrl(imagePath).data.publicUrl;
   }
 
   const { data, error } = await supabase
@@ -126,16 +152,14 @@ export async function publishArticle(values, imageFile, editor) {
       category: values.category,
       author_name: editor.profile.display_name,
       author_id: editor.user.id,
-      image_url: imageUrl,
       image_path: imagePath,
       status: values.status,
-      published_at: values.status === 'published' ? values.publishAt ?? new Date().toISOString() : null,
     })
     .select('id')
     .single();
 
   if (error) {
-    if (imagePath) await supabase.storage.from('news-images').remove([imagePath]);
+    if (imagePath) await supabase.storage.from(covers).remove([imagePath]);
     throw error;
   }
   return data;
@@ -145,15 +169,13 @@ export async function updateArticle(id, values, imageFile, editor, previousArtic
   if (!supabase || !editor) throw new Error('Debes iniciar sesión como editor.');
 
   let imagePath = null;
-  let imageUrl = previousArticle.image_url;
   const imageBlob = await optimizeImage(imageFile);
   if (imageBlob) {
     imagePath = `${editor.user.id}/${crypto.randomUUID()}.webp`;
     const { error: uploadError } = await supabase.storage
-      .from('news-images')
+      .from(covers)
       .upload(imagePath, imageBlob, { contentType: 'image/webp', upsert: false });
     if (uploadError) throw uploadError;
-    imageUrl = supabase.storage.from('news-images').getPublicUrl(imagePath).data.publicUrl;
   }
 
   const changes = {
@@ -162,13 +184,9 @@ export async function updateArticle(id, values, imageFile, editor, previousArtic
     content: values.content,
     category: values.category,
     status: values.status,
-    published_at: values.status === 'published'
-      ? (values.publishAt ?? (previousArticle.status === 'published' && Date.parse(previousArticle.published_at) <= Date.now()
-        ? previousArticle.published_at : new Date().toISOString()))
-      : null,
   };
   if (imagePath) {
-    changes.image_url = imageUrl;
+    changes.image_url = null;
     changes.image_path = imagePath;
   }
 
@@ -177,12 +195,16 @@ export async function updateArticle(id, values, imageFile, editor, previousArtic
     .update(changes)
     .eq('id', id)
     .eq('author_id', editor.user.id)
+    .eq('updated_at', previousArticle.updated_at)
     .select('id')
     .single();
 
   if (error) {
-    if (imagePath) await supabase.storage.from('news-images').remove([imagePath]);
+    if (imagePath) await supabase.storage.from(covers).remove([imagePath]);
     throw error;
+  }
+  if (imagePath && previousArticle.image_path) {
+    await supabase.storage.from(covers).remove([previousArticle.image_path]);
   }
   return data;
 }
