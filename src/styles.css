@@ -360,14 +360,9 @@ h1 em, h2 em { color: var(--forest-700); font-style: italic; font-weight: 600; }
 .photo-filmstrip button[aria-pressed="true"] { border-color: var(--forest-700); }
 .photo-filmstrip button:focus-visible { outline: 2px solid var(--forest-700); outline-offset: 2px; }
 .photo-filmstrip img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: .25rem; }
-.school-mosaic { display: grid; gap: 1.15rem; }
-.mosaic-images { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: .65rem; }
-.mosaic-images img { width: 100%; height: clamp(96px, 18vw, 205px); object-fit: cover; border-radius: .65rem; }
-@media (prefers-reduced-motion: no-preference) {
-  .mosaic-images img { animation: mosaic-in .35s ease-out both; }
-  .mosaic-images img + img { animation-delay: .08s; }
-  @keyframes mosaic-in { from { opacity: 0; transform: translateY(8px); } }
-}
+.photo-admin { margin: 0 1.25rem 1rem; border: 1px solid var(--line); border-radius: .65rem; }
+.photo-admin summary { padding: .75rem; cursor: pointer; color: var(--forest-700); font-weight: 750; }
+.photo-admin .form { padding: .75rem; }
 
 .album-card { overflow: visible; }
 .album-card .album-cover { display: block; position: relative; isolation: isolate; padding: 0; }

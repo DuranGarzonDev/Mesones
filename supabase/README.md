@@ -23,6 +23,8 @@ La galería usa `event_photos` y un bucket separado para las imágenes. Los visi
 
 Publica únicamente imágenes que el colegio tenga autorización para difundir. Si necesitas retirar una foto, elimina su registro y su archivo desde el panel de Supabase.
 
+El administrador puede abrir una foto y usar **Editar foto** para corregir el título, la fecha o la descripción, o reemplazar la imagen. La foto original de portada es un recurso independiente de la galería.
+
 ## Publicaciones programadas
 
 Las noticias programadas guardan la fecha de salida en `published_at`. La política pública permite leerlas cuando `published_at <= now()`, sin un trabajo Cron. El panel recibe la fecha y hora de Colombia (UTC−05:00) y la guarda como un instante UTC. En una pestaña ya abierta, recarga la página para actualizar el listado.

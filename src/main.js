@@ -4,9 +4,9 @@ import { createIcons, ArrowRight, BookOpen, CalendarDays, Check, ChevronDown, Ci
 import { categories, school } from './config.js';
 import { createArticleProposal, decideArticle, getCurrentEditor, listOwnArticles, listPublishedNews, listReviewQueue, requestPasswordReset, signIn, signOut, updateArticle, updatePassword } from './services/news.js';
 import { isSupabaseConfigured, supabase } from './lib/supabase.js';
-import { listEventPhotos, uploadEventPhotos } from './services/gallery.js';
+import { editGalleryPhoto, listEventPhotos, uploadEventPhotos } from './services/gallery.js';
 import { schoolTopics, schoolValues } from './school-life.js';
-import { archivePhotos, launchCredits } from './launch-edition.js';
+import { launchCredits } from './launch-edition.js';
 import { animateArticleCover, bindHeroDepth } from './visual-experiment.js';
 
 const icons = { ArrowRight, BookOpen, CalendarDays, Check, ChevronDown, CircleUserRound, FileText, GraduationCap, HeartHandshake, Image, Landmark, LogIn, LogOut, Mail, MapPin, Menu, Newspaper, Phone, Quote, Send, ShieldCheck, Sparkles, Sprout, Upload, Users, X };
@@ -147,7 +147,7 @@ document.querySelector('#app').innerHTML = `
         <div class="section-heading"><h2>Conoce nuestro colegio</h2><p>Explora cómo aprendemos y convivimos en Los Mesones.</p></div>
         <div class="school-explorer">
           <div class="school-options" role="group" aria-label="Temas del colegio">${schoolTopics.map(([label, glyph], index) => `<button type="button" aria-controls="schoolTopic" aria-pressed="${index === 0}" data-topic="${index}">${icon(glyph, 23)} ${label}</button>`).join('')}</div>
-          <article class="school-topic school-mosaic" id="schoolTopic" aria-live="polite"></article>
+          <article class="school-topic" id="schoolTopic" aria-live="polite"></article>
         </div>
       </div>
     </section>
@@ -379,10 +379,9 @@ function openArticle(id, trigger) {
 }
 
 function renderSchoolTopic(index) {
-  const [, , title, description, images, destination, action] = schoolTopics[index];
+  const [, , title, description, destination, action] = schoolTopics[index];
   document.querySelector('#schoolTopic').innerHTML = `
-    <div class="mosaic-copy"><h3>${title}</h3><p>${description}</p><a href="${destination}">${action} →</a></div>
-    <div class="mosaic-images">${images.map(([file, alt]) => `<img src="./assets/${file}" alt="${alt}" loading="lazy" />`).join('')}</div>`;
+    <h3>${title}</h3><p>${description}</p><a href="${destination}">${action} →</a>`;
 }
 
 function renderArticleForm(article = null) {
@@ -455,7 +454,7 @@ function renderEditor() {
 }
 
 const galleryDate = (date) => formatDate(`${date}T12:00:00-05:00`);
-const photoLabel = (photo) => photo.event_date ? galleryDate(photo.event_date) : photo.label;
+const photoLabel = (photo) => photo.label || (photo.event_date ? galleryDate(photo.event_date) : 'Sin fecha registrada');
 
 async function refreshGallery(append = false) {
   if (galleryBusy) return;
@@ -470,7 +469,7 @@ async function refreshGallery(append = false) {
     galleryOffset = (append ? galleryOffset : 0) + result.photos.length;
     galleryPhotos = append
       ? [...galleryPhotos, ...result.photos]
-      : [...result.photos, ...archivePhotos];
+      : result.photos;
     const albums = new Map();
     for (const photo of galleryPhotos) {
       const key = photo.event_date ? JSON.stringify([photo.event_name, photo.event_date]) : photo.id;
@@ -508,6 +507,21 @@ function showGalleryPhoto(index) {
     credit.rel = 'noopener noreferrer';
     credit.textContent = 'Ver fotografía y licencia';
     document.querySelector('#photoDetail div').append(credit);
+  }
+  if (photo.updated_at && currentEditor?.profile.role === 'admin' && !passwordSetupRequired) {
+    document.querySelector('#photoDetail').insertAdjacentHTML('beforeend', `
+      <details class="photo-admin">
+        <summary>Editar foto</summary>
+        <form id="photoEditForm" class="form">
+          <label>Título o nombre del evento<input name="eventName" required minlength="2" maxlength="90" value="${escapeHtml(photo.event_name)}" /></label>
+          <label>Fecha del evento<input type="date" name="eventDate" value="${escapeHtml(photo.event_date ?? '')}" /></label>
+          <label>Descripción<textarea name="caption" maxlength="180">${escapeHtml(photo.caption)}</textarea></label>
+          <label>Reemplazar imagen (opcional)<input type="file" name="replacement" accept="image/jpeg,image/png,image/webp" /></label>
+          <label class="gallery-consent"><input name="consent" type="checkbox" /> El colegio tiene autorización para publicar la imagen nueva.</label>
+          <p class="form-error" role="alert"></p>
+          <button class="button button-primary" type="submit">Guardar cambios</button>
+        </form>
+      </details>`);
   }
   document.querySelector('#photoPosition').textContent = `${index + 1} / ${activeAlbum.length}`;
   [...filmstrip.children].forEach((button, position) => {
@@ -648,6 +662,37 @@ document.addEventListener('click', async (event) => {
 });
 
 document.addEventListener('submit', async (event) => {
+  if (event.target.id === 'photoEditForm') {
+    event.preventDefault();
+    const form = event.target;
+    const photo = activeAlbum[activePhoto];
+    const values = new FormData(form);
+    const button = event.submitter;
+    const message = form.querySelector('[role="alert"]');
+    const upload = values.get('replacement');
+    const file = upload?.size ? upload : null;
+    if (file && !values.get('consent')) {
+      message.textContent = 'Confirma la autorización para publicar la imagen nueva.';
+      return;
+    }
+    if (file && photo.creditUrl && values.get('caption').trim() === photo.caption) {
+      message.textContent = 'Actualiza o borra el crédito de la foto anterior antes de reemplazarla.';
+      return;
+    }
+    message.textContent = '';
+    button.disabled = true;
+    try {
+      await editGalleryPhoto(photo, { eventName: values.get('eventName').trim(), eventDate: values.get('eventDate'), caption: values.get('caption').trim(), file }, currentEditor);
+      document.querySelector('#photoModal').close();
+      await refreshGallery();
+      toast('Foto actualizada.', 'success');
+    } catch {
+      message.textContent = 'No se guardó el cambio. Comprueba los datos o vuelve a abrir la foto si alguien la editó.';
+    } finally {
+      button.disabled = false;
+    }
+    return;
+  }
   if (event.target.id === 'reviewForm') {
     event.preventDefault();
     const form = event.target;
@@ -772,6 +817,7 @@ document.querySelectorAll('dialog').forEach((dialog) => {
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') closeProfileMenu();
   if (!document.querySelector('#photoModal').open) return;
+  if (event.target.closest('#photoEditForm')) return;
   if (event.key === 'ArrowLeft') showGalleryPhoto(activePhoto - 1);
   if (event.key === 'ArrowRight') showGalleryPhoto(activePhoto + 1);
 });

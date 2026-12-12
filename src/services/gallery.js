@@ -1,23 +1,51 @@
 import { supabase } from '../lib/supabase.js';
 import { optimizeImage } from './news.js';
+import { archivePhotos } from '../launch-edition.js';
 
 const bucket = 'event-photos';
 const pageSize = 18;
 
 export async function listEventPhotos(offset = 0) {
-  if (!supabase) return { photos: [], more: false };
+  if (!supabase) return { photos: archivePhotos, more: false };
   const { data, error } = await supabase.from('event_photos')
-    .select('id,event_name,event_date,caption,object_path')
-    .order('event_date', { ascending: false })
+    .select('id,event_name,event_date,caption,object_path,updated_at')
+    .order('event_date', { ascending: false, nullsFirst: false })
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .range(offset, offset + pageSize);
   if (error) throw error;
-  const photos = data.slice(0, pageSize).map((photo) => ({
-    ...photo,
-    url: supabase.storage.from(bucket).getPublicUrl(photo.object_path).data.publicUrl,
-  }));
+  const photos = data.slice(0, pageSize).map((photo) => {
+    const archive = archivePhotos.find(({ id }) => photo.object_path === `archive/${id}`);
+    return {
+      ...photo,
+      label: archive?.label,
+      creditUrl: archive?.creditUrl,
+      url: archive?.url ?? supabase.storage.from(bucket).getPublicUrl(photo.object_path).data.publicUrl,
+    };
+  });
   return { photos, more: data.length > pageSize };
+}
+
+export async function editGalleryPhoto(photo, { eventName, eventDate, caption, file }, editor) {
+  if (!supabase || !editor?.profile.active || editor.profile.role !== 'admin') throw new Error('Se requiere una cuenta administradora.');
+  const storage = supabase.storage.from(bucket);
+  const changes = { event_name: eventName, event_date: eventDate || null, caption };
+  let newPath;
+  if (file) {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Selecciona una imagen JPG, PNG o WebP.');
+    const image = await optimizeImage(file);
+    newPath = `${editor.user.id}/${crypto.randomUUID()}.webp`;
+    const { error } = await storage.upload(newPath, image, { contentType: 'image/webp' });
+    if (error) throw error;
+    changes.object_path = newPath;
+  }
+  const { error } = await supabase.from('event_photos').update(changes)
+    .eq('id', photo.id).eq('updated_at', photo.updated_at).select('id').single();
+  if (error) {
+    if (newPath) await storage.remove([newPath]);
+    throw error;
+  }
+  if (newPath && !photo.object_path.startsWith('archive/')) await storage.remove([photo.object_path]);
 }
 
 export async function uploadEventPhotos({ files, eventName, eventDate, caption }, editor) {
