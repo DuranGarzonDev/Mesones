@@ -7,6 +7,7 @@ import { isSupabaseConfigured, supabase } from './lib/supabase.js';
 import { listEventPhotos, uploadEventPhotos } from './services/gallery.js';
 import { schoolTopics, schoolValues } from './school-life.js';
 import { archivePhotos, launchCredits } from './launch-edition.js';
+import { bindHeroDepth, visualExperiment } from './visual-experiment.js';
 
 const icons = { ArrowRight, BookOpen, CalendarDays, Check, ChevronDown, CircleUserRound, FileText, GraduationCap, HeartHandshake, Image, Landmark, LogIn, LogOut, Mail, MapPin, Menu, Newspaper, Phone, Quote, Send, ShieldCheck, Sparkles, Sprout, Upload, Users, X };
 let articles = [];
@@ -26,6 +27,8 @@ let galleryPhotos = [];
 let galleryOffset = 0;
 let galleryBusy = false;
 let activePhoto = 0;
+let activeAlbum = [];
+let featureIndex = 0;
 const initialAuthType = new URLSearchParams(window.location.hash.slice(1)).get('type')
   || new URLSearchParams(window.location.search).get('type');
 let passwordSetupRequired = initialAuthType === 'invite' || initialAuthType === 'recovery';
@@ -101,6 +104,16 @@ document.querySelector('#app').innerHTML = `
       <button type="button" class="button button-primary" id="editionRead">Leer noticia ${icon('arrow-right', 17)}</button>
     </aside>
 
+    <section class="container visual-carousel" id="featureCarousel" aria-labelledby="featureTitle" hidden>
+      <div class="feature-heading"><h2 id="featureTitle">Historias para descubrir</h2></div>
+      <div class="feature-stage" id="featureStage"></div>
+      <div class="feature-controls">
+        <button type="button" class="button button-outline" data-feature-step="-1">Anterior</button>
+        <span id="featurePosition" role="status"></span>
+        <button type="button" class="button button-outline" data-feature-step="1">Siguiente</button>
+      </div>
+    </section>
+
     <section class="section news-section" id="noticias">
       <div class="container">
         <div class="section-heading"><h2>Noticias escolares</h2></div>
@@ -128,6 +141,8 @@ document.querySelector('#app').innerHTML = `
         <button type="button" class="button button-outline" id="galleryMore" hidden>Ver más fotos</button>
       </div>
     </section>
+
+    ${visualExperiment}
 
     <section class="section institution-section" id="institucion">
       <div class="container">
@@ -184,6 +199,7 @@ document.querySelector('#app').innerHTML = `
 `;
 
 createIcons({ icons });
+bindHeroDepth(document.querySelector('.hero-photo'));
 
 function toast(message, type = 'info') {
   const element = document.querySelector('#toast');
@@ -270,6 +286,7 @@ function renderNews() {
   const grid = document.querySelector('#newsGrid');
   const count = document.querySelector('#newsCount');
   if (newsLoading) return;
+  renderFeatureCarousel();
   const spotlight = document.querySelector('#editionSpotlight');
   const headline = newsUnavailable ? null : articles[0];
   spotlight.hidden = !headline;
@@ -306,6 +323,28 @@ function renderNews() {
     </article>
   `).join('');
   createIcons({ icons });
+}
+
+function renderFeatureCarousel() {
+  const carousel = document.querySelector('#featureCarousel');
+  const items = newsUnavailable ? [] : articles.filter((article) => article.image_url).slice(0, 5);
+  carousel.hidden = items.length < 2;
+  if (carousel.hidden) return;
+  featureIndex = (featureIndex + items.length) % items.length;
+  const stage = document.querySelector('#featureStage');
+  if (stage.dataset.items !== JSON.stringify(items.map(({ id, title, image_url }) => [id, title, image_url]))) {
+    stage.dataset.items = JSON.stringify(items.map(({ id, title, image_url }) => [id, title, image_url]));
+    stage.innerHTML = items.map((article) => `<button class="feature-card" type="button"><img src="${escapeHtml(article.image_url)}" alt="" loading="lazy" /><strong>${escapeHtml(article.title)}</strong></button>`).join('');
+  }
+  [...stage.children].forEach((card, index) => {
+    const article = items[index];
+    const offset = (index - featureIndex + items.length) % items.length;
+    const position = offset === 0 ? 'center' : offset === 1 ? 'right' : offset === items.length - 1 ? 'left' : 'off';
+    card.dataset.position = position;
+    card.dataset.article = article.id;
+    card.inert = position !== 'center';
+  });
+  document.querySelector('#featurePosition').textContent = `Historia ${featureIndex + 1} de ${items.length}`;
 }
 
 function openArticle(id) {
@@ -416,10 +455,19 @@ async function refreshGallery(append = false) {
     galleryPhotos = append
       ? [...galleryPhotos, ...result.photos]
       : [...result.photos, ...archivePhotos];
-    grid.innerHTML = galleryPhotos.map((photo, index) => `<button type="button" class="gallery-card" data-photo="${index}">
-      <img src="${escapeHtml(photo.url)}" alt="" loading="lazy" />
-      <span><strong>${escapeHtml(photo.event_name)}</strong><small>${escapeHtml(photoLabel(photo))}</small></span>
-    </button>`).join('');
+    const albums = new Map();
+    for (const photo of galleryPhotos) {
+      const key = photo.event_date ? JSON.stringify([photo.event_name, photo.event_date]) : photo.id;
+      if (!albums.has(key)) albums.set(key, []);
+      albums.get(key).push(photo);
+    }
+    grid.innerHTML = [...albums.values()].map((photos) => {
+      const [photo] = photos;
+      return `<button type="button" class="gallery-card album-card" data-photo="${galleryPhotos.indexOf(photo)}" data-stack="${photos.length > 1}">
+        <span class="album-cover"><img src="${escapeHtml(photo.url)}" alt="" loading="lazy" /></span>
+        <span><strong>${escapeHtml(photo.event_name)}</strong><small>${escapeHtml(photoLabel(photo))} · ${photos.length} ${photos.length === 1 ? 'foto' : 'fotos'}</small></span>
+      </button>`;
+    }).join('');
     status.textContent = galleryPhotos.length ? '' : 'Todavía no hay fotos publicadas.';
     more.hidden = !result.more;
   } catch {
@@ -432,7 +480,7 @@ async function refreshGallery(append = false) {
 }
 
 function showGalleryPhoto(index) {
-  const photo = galleryPhotos[index];
+  const photo = activeAlbum[index];
   if (!photo) return;
   activePhoto = index;
   document.querySelector('#photoDetail').innerHTML = `<img src="${escapeHtml(photo.url)}" alt="${escapeHtml(photo.caption || photo.event_name)}" />
@@ -445,9 +493,9 @@ function showGalleryPhoto(index) {
     credit.textContent = 'Ver fotografía y licencia';
     document.querySelector('#photoDetail div').append(credit);
   }
-  document.querySelector('#photoPosition').textContent = `${index + 1} / ${galleryPhotos.length}`;
+  document.querySelector('#photoPosition').textContent = `${index + 1} / ${activeAlbum.length}`;
   document.querySelector('[data-photo-step="-1"]').disabled = index === 0;
-  document.querySelector('[data-photo-step="1"]').disabled = index === galleryPhotos.length - 1;
+  document.querySelector('[data-photo-step="1"]').disabled = index === activeAlbum.length - 1;
   openDialog(document.querySelector('#photoModal'));
 }
 
@@ -461,7 +509,18 @@ document.addEventListener('click', async (event) => {
     document.querySelector('#schoolTopic p').textContent = text;
   }
   const photo = target.closest('[data-photo]');
-  if (photo) showGalleryPhoto(Number(photo.dataset.photo));
+  if (photo) {
+    const cover = galleryPhotos[Number(photo.dataset.photo)];
+    activeAlbum = cover.event_date
+      ? galleryPhotos.filter((item) => item.event_name === cover.event_name && item.event_date === cover.event_date)
+      : [cover];
+    showGalleryPhoto(0);
+  }
+  const featureStep = target.closest('[data-feature-step]');
+  if (featureStep) {
+    featureIndex += Number(featureStep.dataset.featureStep);
+    renderFeatureCarousel();
+  }
   const step = target.closest('[data-photo-step]');
   if (step) showGalleryPhoto(activePhoto + Number(step.dataset.photoStep));
   if (target.closest('#galleryMore')) await refreshGallery(true);
