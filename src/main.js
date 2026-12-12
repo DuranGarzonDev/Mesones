@@ -7,7 +7,7 @@ import { isSupabaseConfigured, supabase } from './lib/supabase.js';
 import { listEventPhotos, uploadEventPhotos } from './services/gallery.js';
 import { schoolTopics, schoolValues } from './school-life.js';
 import { archivePhotos, launchCredits } from './launch-edition.js';
-import { bindHeroDepth, visualExperiment } from './visual-experiment.js';
+import { animateArticleCover, bindHeroDepth } from './visual-experiment.js';
 
 const icons = { ArrowRight, BookOpen, CalendarDays, Check, ChevronDown, CircleUserRound, FileText, GraduationCap, HeartHandshake, Image, Landmark, LogIn, LogOut, Mail, MapPin, Menu, Newspaper, Phone, Quote, Send, ShieldCheck, Sparkles, Sprout, Upload, Users, X };
 let articles = [];
@@ -142,19 +142,17 @@ document.querySelector('#app').innerHTML = `
       </div>
     </section>
 
-    ${visualExperiment}
-
     <section class="section institution-section" id="institucion">
       <div class="container">
         <div class="section-heading"><h2>Conoce nuestro colegio</h2><p>Explora cómo aprendemos y convivimos en Los Mesones.</p></div>
         <div class="school-explorer">
           <div class="school-options" role="group" aria-label="Temas del colegio">${schoolTopics.map(([label, glyph], index) => `<button type="button" aria-controls="schoolTopic" aria-pressed="${index === 0}" data-topic="${index}">${icon(glyph, 23)} ${label}</button>`).join('')}</div>
-          <article class="school-topic" id="schoolTopic" aria-live="polite"><h3>${schoolTopics[0][2]}</h3><p>${schoolTopics[0][3]}</p><a href="#servicios">Consultar servicios ${icon('arrow-right', 16)}</a></article>
+          <article class="school-topic school-mosaic" id="schoolTopic" aria-live="polite"></article>
         </div>
       </div>
     </section>
 
-    <section class="section values-section">
+    <section class="section values-section" id="convivencia">
       <div class="container">
         <div class="section-heading"><h2>Así convivimos</h2><p>Abre cada valor para ver cómo practicarlo en el colegio.</p></div>
         <div class="value-list">${schoolValues.map(([label, example]) => `<details class="value-card"><summary>${label}${icon('chevron-down', 18)}</summary><p>${example}</p></details>`).join('')}</div>
@@ -198,6 +196,13 @@ document.querySelector('#app').innerHTML = `
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 `;
 
+const filmstrip = document.createElement('div');
+filmstrip.className = 'photo-filmstrip';
+filmstrip.setAttribute('role', 'group');
+filmstrip.setAttribute('aria-label', 'Fotos del álbum');
+filmstrip.hidden = true;
+document.querySelector('#photoModal').append(filmstrip);
+renderSchoolTopic(0);
 createIcons({ icons });
 bindHeroDepth(document.querySelector('.hero-photo'));
 
@@ -226,7 +231,7 @@ function unlockPage() {
   document.body.style.position = '';
   document.body.style.top = '';
   document.body.style.width = '';
-  window.scrollTo(0, previousScrollY);
+  window.scrollTo({ top: previousScrollY, behavior: 'instant' });
 }
 
 function closeProfileMenu() {
@@ -347,9 +352,10 @@ function renderFeatureCarousel() {
   document.querySelector('#featurePosition').textContent = `Historia ${featureIndex + 1} de ${items.length}`;
 }
 
-function openArticle(id) {
+function openArticle(id, trigger) {
   const article = articles.find((item) => String(item.id) === String(id));
   if (!article) return;
+  const source = trigger?.closest('.news-card, .feature-card')?.querySelector('img')?.getBoundingClientRect();
   const credit = launchCredits[article.id];
   const articleUrl = new URL(window.location.pathname, window.location.origin);
   articleUrl.searchParams.set('noticia', article.id);
@@ -366,7 +372,17 @@ function openArticle(id) {
     source.textContent = `Consultar fuente · ${credit.source}`;
     document.querySelector('#articleDetail .article-share').before(source);
   }
-  openDialog(document.querySelector('#articleModal'));
+  const dialog = document.querySelector('#articleModal');
+  dialog.scrollTop = 0;
+  openDialog(dialog);
+  animateArticleCover(source, dialog.querySelector('.article-cover'));
+}
+
+function renderSchoolTopic(index) {
+  const [, , title, description, images, destination, action] = schoolTopics[index];
+  document.querySelector('#schoolTopic').innerHTML = `
+    <div class="mosaic-copy"><h3>${title}</h3><p>${description}</p><a href="${destination}">${action} →</a></div>
+    <div class="mosaic-images">${images.map(([file, alt]) => `<img src="./assets/${file}" alt="${alt}" loading="lazy" />`).join('')}</div>`;
 }
 
 function renderArticleForm(article = null) {
@@ -494,6 +510,9 @@ function showGalleryPhoto(index) {
     document.querySelector('#photoDetail div').append(credit);
   }
   document.querySelector('#photoPosition').textContent = `${index + 1} / ${activeAlbum.length}`;
+  [...filmstrip.children].forEach((button, position) => {
+    button.setAttribute('aria-pressed', String(position === index));
+  });
   document.querySelector('[data-photo-step="-1"]').disabled = index === 0;
   document.querySelector('[data-photo-step="1"]').disabled = index === activeAlbum.length - 1;
   openDialog(document.querySelector('#photoModal'));
@@ -503,10 +522,8 @@ document.addEventListener('click', async (event) => {
   const target = event.target;
   const topic = target.closest('[data-topic]');
   if (topic) {
-    const [, , title, text] = schoolTopics[Number(topic.dataset.topic)];
     document.querySelectorAll('[data-topic]').forEach((button) => button.setAttribute('aria-pressed', String(button === topic)));
-    document.querySelector('#schoolTopic h3').textContent = title;
-    document.querySelector('#schoolTopic p').textContent = text;
+    renderSchoolTopic(Number(topic.dataset.topic));
   }
   const photo = target.closest('[data-photo]');
   if (photo) {
@@ -514,8 +531,13 @@ document.addEventListener('click', async (event) => {
     activeAlbum = cover.event_date
       ? galleryPhotos.filter((item) => item.event_name === cover.event_name && item.event_date === cover.event_date)
       : [cover];
+    filmstrip.hidden = activeAlbum.length < 2;
+    filmstrip.innerHTML = filmstrip.hidden ? '' : activeAlbum.map((item, index) => `<button type="button" data-photo-index="${index}" aria-label="Ver foto ${index + 1}"><img src="${escapeHtml(item.url)}" alt="" loading="lazy" /></button>`).join('');
+    filmstrip.scrollLeft = 0;
     showGalleryPhoto(0);
   }
+  const thumbnail = target.closest('[data-photo-index]');
+  if (thumbnail) showGalleryPhoto(Number(thumbnail.dataset.photoIndex));
   const featureStep = target.closest('[data-feature-step]');
   if (featureStep) {
     featureIndex += Number(featureStep.dataset.featureStep);
@@ -525,7 +547,7 @@ document.addEventListener('click', async (event) => {
   if (step) showGalleryPhoto(activePhoto + Number(step.dataset.photoStep));
   if (target.closest('#galleryMore')) await refreshGallery(true);
   const articleButton = target.closest('[data-article]');
-  if (articleButton) openArticle(articleButton.dataset.article);
+  if (articleButton) openArticle(articleButton.dataset.article, articleButton);
 
   const copyLink = target.closest('[data-copy-link]');
   if (copyLink) {

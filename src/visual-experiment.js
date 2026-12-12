@@ -1,26 +1,12 @@
-export const visualExperiment = `
-  <section class="section visual-territory" id="territorio" aria-labelledby="territoryTitle">
-    <div class="container territory-layout">
-      <div class="section-heading">
-        <h2 id="territoryTitle">Explora Los Mesones</h2>
-        <p>Elige un punto de la maqueta para recorrer el periódico.</p>
-        <nav class="territory-shortcuts" aria-label="Destinos de la maqueta">
-          <a href="#noticias">Noticias</a><a href="#galeria">Galería</a><a href="#institucion">Nuestro colegio</a>
-        </nav>
-      </div>
-      <div class="territory-scene">
-        <div class="territory-world" aria-hidden="true">
-          <div class="terrain-base"></div><div class="terrain-road"></div>
-          <div class="terrain-ridge ridge-back"></div><div class="terrain-ridge ridge-front"></div>
-          <div class="terrain-school"><span></span></div>
-        </div>
-        <a class="terrain-pin pin-news" href="#noticias" aria-label="Ir a noticias">Noticias</a>
-        <a class="terrain-pin pin-gallery" href="#galeria" aria-label="Ir a la galería">Fotos</a>
-        <a class="terrain-pin pin-school" href="#institucion" aria-label="Ir a nuestro colegio">Colegio</a>
-        <small>Maqueta ilustrativa · Teorama</small>
-      </div>
-    </div>
-  </section>`;
+export function animateArticleCover(source, cover) {
+  if (!source || !cover || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const target = cover.getBoundingClientRect();
+  if (!source.width || !source.height || !target.width || !target.height) return;
+  cover.animate([
+    { transformOrigin: 'top left', transform: `translate(${source.left - target.left}px, ${source.top - target.top}px) scale(${source.width / target.width}, ${source.height / target.height})` },
+    { transformOrigin: 'top left', transform: 'none' },
+  ], { duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)' });
+}
 
 export function bindHeroDepth(hero) {
   const motion = matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
