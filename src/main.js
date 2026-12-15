@@ -215,9 +215,10 @@ if (previewMode) {
   document.querySelector('.editor-nav').hidden = true;
   window.addEventListener('message', (event) => {
     if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'mesones:preview') return;
-    const { values, section, topic, refreshPhotos } = event.data;
+    const { values, section, topic, refreshPhotos, refreshNews } = event.data;
     setSiteContent(values, true);
     if (refreshPhotos) void refreshGallery();
+    if (refreshNews) void refreshPublishedFeed();
     if (Number.isInteger(topic) && schoolTopics[topic]) {
       document.querySelectorAll('[data-topic]').forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.topic) === topic)));
       renderSchoolTopic(topic);
@@ -356,6 +357,16 @@ function renderNews() {
   createIcons({ icons });
 }
 
+async function refreshPublishedFeed() {
+  try {
+    articles = await listPublishedNews();
+    newsUnavailable = false;
+  } catch {
+    newsUnavailable = true;
+  }
+  renderNews();
+}
+
 function renderFeatureCarousel() {
   const carousel = document.querySelector('#featureCarousel');
   const items = newsUnavailable ? [] : articles.filter((article) => article.image_url).slice(0, 5);
@@ -403,7 +414,7 @@ function openArticle(id, trigger) {
   articleUrl.searchParams.set('noticia', article.id);
   document.querySelector('#articleDetail').innerHTML = `
     ${article.image_url ? `<img class="article-cover" src="${escapeHtml(article.image_url)}" alt="" />` : ''}
-    ${credit?.image ? `<p class="article-image-credit">${escapeHtml(credit.image)}</p>` : ''}
+    ${credit?.image && !article.image_path ? `<p class="article-image-credit">${escapeHtml(credit.image)}</p>` : ''}
     <div class="article-content"><span class="article-category">${escapeHtml(categoryLabel(article.category))}</span><h2>${escapeHtml(article.title)}</h2><div class="article-meta">${formatDate(article.published_at)} · ${escapeHtml(article.author_name)}</div><p class="article-lead">${escapeHtml(article.excerpt)}</p><div class="article-text">${escapeHtml(article.content).replace(/\n/g, '<br />')}</div><button type="button" class="button button-small button-outline article-share" data-copy-link="${escapeHtml(articleUrl.href)}">Copiar enlace de la noticia</button></div>`;
   if (credit?.url) {
     const source = document.createElement('a');
@@ -582,6 +593,7 @@ document.addEventListener('click', async (event) => {
       onGallerySaved: () => void refreshGallery(),
       onEditorial: (view) => void openEditor(view),
       onContentSaved: setSiteContent,
+      onNewsSaved: () => void refreshPublishedFeed(),
     });
   }
   const topic = target.closest('[data-topic]');

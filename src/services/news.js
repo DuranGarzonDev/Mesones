@@ -47,6 +47,36 @@ export async function listReviewQueue(editor) {
   return withCovers(data);
 }
 
+export async function listPublishedForAdmin(offset = 0) {
+  const size = 12;
+  const { data, error } = await supabase.from('articles').select(editorialFields)
+    .eq('status', 'published').order('published_at', { ascending: false })
+    .order('id').range(offset, offset + size);
+  if (error) throw error;
+  return { articles: await withCovers(data.slice(0, size)), more: data.length > size };
+}
+
+export async function editPublishedArticle(article, changes, file, editor) {
+  if (!editor?.profile.active || editor.profile.role !== 'admin') throw new Error('Se requiere una cuenta administradora.');
+  const storage = supabase.storage.from(covers);
+  let path;
+  if (file) {
+    const image = await optimizeImage(file);
+    path = `${editor.user.id}/${crypto.randomUUID()}.webp`;
+    const { error } = await storage.upload(path, image, { contentType: 'image/webp' });
+    if (error) throw error;
+  }
+  const { error } = await supabase.from('articles').update({
+    title: changes.title, excerpt: changes.excerpt, content: changes.content, category: changes.category,
+    ...(path ? { image_path: path, image_url: null } : {}),
+  }).eq('id', article.id).eq('status', 'published').eq('updated_at', article.updated_at).select('id').single();
+  if (error) {
+    if (path) await storage.remove([path]);
+    throw error;
+  }
+  if (path && article.image_path?.startsWith(editor.user.id + '/')) await storage.remove([article.image_path]);
+}
+
 export async function decideArticle(id, approved, note, publishAt) {
   const { error } = await supabase.from('articles').update({
     status: approved ? 'published' : 'rejected',

@@ -32,6 +32,7 @@ add('Noticias', 'feature.title', 'Título del carrusel', '#featureTitle');
 add('Noticias', 'spotlight.label', 'Etiqueta destacada', '.edition-spotlight .eyebrow');
 add('Noticias', 'spotlight.action', 'Botón de noticia destacada', '#editionRead');
 add('Noticias', 'search.placeholder', 'Texto del buscador', '#newsSearch', 'placeholder');
+add('Noticias', 'search.label', 'Etiqueta del buscador', '.news-search');
 add('Noticias', 'filter.all', 'Filtro Todas', '[data-category="todas"]');
 for (const [key, label] of [['institucional','Institucional'], ['academico','Académico'], ['eventos','Eventos'], ['logros','Logros'], ['comunidad','Comunidad']]) {
   add('Noticias', 'filter.' + key, 'Filtro: ' + label, `[data-category="${key}"]`);
@@ -69,6 +70,7 @@ for (const [key, label, selector] of [
   ['platform.action','Botón WebColegios','.webcolegios-card .button'],
 ]) add('Servicios', key, label, selector);
 add('Servicios', 'platform.url', 'Enlace HTTPS de WebColegios', '.webcolegios-card .button', 'link');
+add('Galería', 'gallery.more', 'Texto del botón para ver más', '#galleryMore');
 for (const [key, label, selector] of [
   ['contact.label','Etiqueta','.contact-banner .eyebrow'],
   ['contact.title','Título','.contact-banner h2'],

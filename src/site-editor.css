@@ -25,7 +25,10 @@
 .site-edit-split iframe { display: block; width: 100%; height: 100%; border: 0; background: white; }
 .site-edit-fields label, .site-invite label, .site-photo-form label, .site-section-picker { display: grid; gap: .3rem; margin-block: .7rem; font-size: .88rem; font-weight: 650; }
 .site-admin-panel :is(input, textarea, select) { min-width: 0; width: 100%; padding: .55rem; border: 1px solid #aab8ce; border-radius: .45rem; background: white; color: #172136; }
-.site-section-picker { padding: .65rem; background: #e6edfb; border-radius: .55rem; }
+.site-section-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: .5rem; background: #e6edfb; border-radius: .55rem; }
+.site-section-picker button { min-width: 0; min-height: 44px; padding: .4rem; border: 1px solid #aab8ce; border-radius: .4rem; background: white; color: #20334e; font-weight: 700; cursor: pointer; }
+.site-section-picker button[aria-pressed="true"] { border-color: #243e86; background: #243e86; color: white; }
+.site-selected-section { margin: 1.1rem 0 .45rem; padding-bottom: .35rem; border-bottom: 1px solid #becbe1; }
 .site-edit-fields input[type="checkbox"] { width: auto; justify-self: start; }
 .site-publish-bar { position: sticky; bottom: 0; padding: .65rem 0; background: #f7f9fd; border-top: 1px solid #becbe1; }
 .site-publish-bar p { margin: 0 0 .45rem; font-size: .85rem; }

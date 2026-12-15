@@ -2,6 +2,7 @@ import './site-editor.css';
 import { supabase } from './lib/supabase.js';
 import { loadSiteContent, publishSiteContent, siteFields } from './site-content.js';
 import { bindGalleryManager } from './site-editor-gallery.js';
+import { bindPublishedManager } from './site-editor-news.js';
 
 const sectionTargets = {
   Portada: '#inicio', Noticias: '#noticias', Galería: '#galeria',
@@ -9,7 +10,14 @@ const sectionTargets = {
   'Contacto y pie': '.footer',
 };
 
-export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, onContentSaved }) {
+const sectionLabels = {
+  'Nuestro colegio': 'Acerca de nosotros',
+  Convivencia: 'Así convivimos',
+  Servicios: 'Información y servicios',
+  Galería: 'El colegio en fotos',
+};
+
+export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, onContentSaved, onNewsSaved }) {
   if (!editor?.profile.active || editor.profile.role !== 'admin') return;
   const dialog = document.createElement('dialog');
   dialog.className = 'site-editor';
@@ -27,7 +35,8 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
         <section class="site-admin-panel" data-admin-panel="content">
           <h2>Contenido del sitio</h2>
           <p>Edita textos, imágenes y la visibilidad de las secciones existentes. La estructura se gestiona en el código.</p>
-          <label class="site-section-picker">Sección<select aria-label="Sección"></select></label>
+          <div class="site-section-picker" role="group" aria-label="Secciones editables"></div>
+          <h3 class="site-selected-section"></h3>
           <div class="site-edit-fields"></div>
           <div class="site-publish-bar">
             <p class="site-edit-message" role="status">Cargando configuración…</p>
@@ -52,7 +61,22 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
           </form>
         </section>
         <section class="site-admin-panel" data-admin-panel="news" hidden>
-          <h2>Noticias y propuestas</h2><p>Las noticias se gestionan mediante el flujo editorial. Puedes revisar propuestas o continuar con tus borradores.</p>
+          <h2>Noticias publicadas</h2><p>Selecciona una noticia para corregirla. Sus cambios se guardan directamente.</p>
+          <button type="button" class="button button-outline" data-reload-published>Recargar noticias</button>
+          <p class="site-published-status" role="status"></p>
+          <div class="site-photo-list site-published-list" role="group" aria-label="Noticias publicadas"></div>
+          <button type="button" class="button button-outline" data-more-published hidden>Ver más noticias</button>
+          <form class="site-photo-form site-published-form" hidden>
+            <h3>Editar noticia</h3><img alt="Vista previa de la portada" hidden>
+            <label>Título<input name="title" required minlength="8" maxlength="120"></label>
+            <label>Resumen<textarea name="excerpt" required minlength="20" maxlength="240"></textarea></label>
+            <label>Contenido<textarea name="content" required minlength="30" maxlength="30000" rows="8"></textarea></label>
+            <label>Categoría<select name="category" required></select></label>
+            <label>Reemplazar portada<input name="cover" type="file" accept="image/jpeg,image/png,image/webp"></label>
+            <label class="site-photo-consent"><input type="checkbox" name="consent"> Tengo autorización para publicar la imagen nueva.</label>
+            <button class="button button-primary">Guardar noticia</button>
+          </form>
+          <h3>Propuestas y borradores</h3>
           <div class="site-admin-actions"><button type="button" class="button button-primary" data-open-editorial="review">Revisar propuestas</button><button type="button" class="button button-outline" data-open-editorial="manage">Mis propuestas</button></div>
         </section>
         <section class="site-admin-panel" data-admin-panel="people" hidden>
@@ -69,7 +93,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
   dialog.showModal();
   const iframe = dialog.querySelector('iframe');
   const fieldsHost = dialog.querySelector('.site-edit-fields');
-  const picker = dialog.querySelector('.site-section-picker select');
+  const picker = dialog.querySelector('.site-section-picker');
   const publish = dialog.querySelector('[data-publish-site]');
   const message = dialog.querySelector('.site-edit-message');
   const files = new Map();
@@ -80,9 +104,10 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
   let busy = false;
   let galleryLoaded = false;
   let galleryChanged = false;
+  let newsLoaded = false;
   let editorialView;
-  const send = (section, topic, refreshPhotos = false) => iframe.contentWindow?.postMessage({
-    type: 'mesones:preview', values: { ...draft, ...Object.fromEntries(urls) }, section, topic, refreshPhotos,
+  const send = (section, topic, refreshPhotos = false, refreshNews = false) => iframe.contentWindow?.postMessage({
+    type: 'mesones:preview', values: { ...draft, ...Object.fromEntries(urls) }, section, topic, refreshPhotos, refreshNews,
   }, location.origin);
   const onReady = (event) => {
     if (event.origin === location.origin && event.source === iframe.contentWindow && event.data?.type === 'mesones:preview-ready') send();
@@ -95,10 +120,14 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
     send('#galeria', undefined, true);
     onGallerySaved();
   });
+  const news = bindPublishedManager(dialog.querySelector('[data-admin-panel="news"]'), editor, () => {
+    send('#noticias', undefined, false, true);
+    onNewsSaved();
+  });
   function attemptClose(event) {
     event?.preventDefault();
-    if (busy || gallery.isBusy() || dialog.querySelector('.site-invite button').disabled) return false;
-    if ((dirty || gallery.hasPending()) && !window.confirm('¿Salir y descartar los cambios sin guardar?')) return false;
+    if (busy || gallery.isBusy() || news.isBusy() || dialog.querySelector('.site-invite button').disabled) return false;
+    if ((dirty || gallery.hasPending() || news.hasPending()) && !window.confirm('¿Salir y descartar los cambios sin guardar?')) return false;
     dialog.close();
     return true;
   }
@@ -107,6 +136,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
   dialog.addEventListener('close', () => {
     window.removeEventListener('message', onReady);
     gallery.dispose();
+    news.dispose();
     for (const url of urls.values()) URL.revokeObjectURL(url);
     dialog.remove();
     if (editorialView) onEditorial(editorialView);
@@ -126,6 +156,10 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
         send('#galeria', undefined, galleryChanged);
         if (!galleryLoaded) { galleryLoaded = true; void gallery.load(); }
       }
+      if (tab === 'news') {
+        send('#noticias');
+        if (!newsLoaded) { newsLoaded = true; void news.load(); }
+      }
     });
   }
   for (const button of dialog.querySelectorAll('[data-open-editorial]')) {
@@ -136,13 +170,24 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
 
   function buildFields() {
     const groups = new Map();
+    const selectGroup = (group) => {
+      for (const [name, section] of groups) section.hidden = name !== group;
+      for (const button of picker.children) button.setAttribute('aria-pressed', String(button.dataset.section === group));
+      dialog.querySelector('.site-selected-section').textContent = sectionLabels[group] || group;
+      send(sectionTargets[group]);
+    };
     for (const field of siteFields) {
       if (!groups.has(field.group)) {
         const section = document.createElement('div');
         section.dataset.group = field.group;
         fieldsHost.append(section);
         groups.set(field.group, section);
-        picker.add(new Option(field.group, field.group));
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.section = field.group;
+        button.textContent = sectionLabels[field.group] || field.group;
+        button.addEventListener('click', () => selectGroup(field.group));
+        picker.append(button);
       }
       const label = document.createElement('label');
       label.textContent = field.label;
@@ -186,13 +231,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
       label.append(input);
       groups.get(field.group).append(label);
     }
-    const selectGroup = () => {
-      for (const [name, section] of groups) section.hidden = name !== picker.value;
-      send(sectionTargets[picker.value]);
-    };
-    picker.value = 'Portada';
-    picker.addEventListener('change', selectGroup);
-    selectGroup();
+    selectGroup('Portada');
   }
 
   loadSiteContent().then((data) => {
@@ -209,8 +248,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
     if (busy || !saved || !dirty) return;
     const invalid = fieldsHost.querySelector(':invalid');
     if (invalid) {
-      picker.value = invalid.closest('[data-group]').dataset.group;
-      picker.dispatchEvent(new Event('change'));
+      [...picker.children].find((button) => button.dataset.section === invalid.closest('[data-group]').dataset.group)?.click();
       invalid.reportValidity();
       return;
     }
