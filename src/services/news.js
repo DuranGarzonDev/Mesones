@@ -86,6 +86,15 @@ export async function decideArticle(id, approved, note, publishAt) {
   if (error) throw error;
 }
 
+export async function deletePublishedArticle(article, editor) {
+  const { error } = await supabase.from('articles').delete()
+    .eq('id', article.id).eq('status', 'published').eq('updated_at', article.updated_at).select('id').single();
+  if (error) throw error;
+  if (article.image_path?.startsWith(editor.user.id + '/')) {
+    await supabase.storage.from(covers).remove([article.image_path]);
+  }
+}
+
 export async function signIn(email, password) {
   if (!supabase) throw new Error('Supabase aún no está configurado.');
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });

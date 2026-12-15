@@ -48,6 +48,17 @@ export async function editGalleryPhoto(photo, { eventName, eventDate, caption, f
   if (newPath && !photo.object_path.startsWith('archive/')) await storage.remove([photo.object_path]);
 }
 
+export async function deleteGalleryPhoto(photo) {
+  const { error } = await supabase.from('event_photos').delete()
+    .eq('id', photo.id).eq('updated_at', photo.updated_at).select('id').single();
+  if (error) throw error;
+  if (!photo.object_path.startsWith('archive/')) {
+    const cleanup = await supabase.storage.from(bucket).remove([photo.object_path]);
+    return !cleanup.error;
+  }
+  return true;
+}
+
 export async function uploadEventPhotos({ files, eventName, eventDate, caption }, editor) {
   if (!supabase || !editor?.profile.active) throw new Error('Inicia sesión como editor.');
   if (!files.length || files.length > 6) throw new Error('Selecciona de 1 a 6 fotos.');

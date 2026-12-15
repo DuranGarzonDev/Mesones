@@ -1,5 +1,5 @@
 import { categories } from './config.js';
-import { editPublishedArticle, listPublishedForAdmin } from './services/news.js';
+import { deletePublishedArticle, editPublishedArticle, listPublishedForAdmin } from './services/news.js';
 
 export function bindPublishedManager(panel, editor, onSaved) {
   const list = panel.querySelector('.site-published-list');
@@ -71,6 +71,21 @@ export function bindPublishedManager(panel, editor, onSaved) {
   }
   panel.querySelector('[data-reload-published]').addEventListener('click', () => void load());
   more.addEventListener('click', () => void load(true));
+  form.querySelector('[data-delete-news]').addEventListener('click', async () => {
+    if (busy || !active || !window.confirm(`¿Eliminar «${active.title}»? Su enlace dejará de mostrar la noticia.`)) return;
+    busy = true;
+    form.inert = true;
+    try {
+      await deletePublishedArticle(active, editor);
+    } catch {
+      status.textContent = 'No se pudo eliminar la noticia. Recarga la lista si hubo cambios simultáneos.';
+      return;
+    } finally {
+      busy = false;
+      form.inert = false;
+    }
+    await refreshAfterSave('Noticia eliminada.');
+  });
   form.addEventListener('input', () => { pending = true; });
   form.elements.cover.addEventListener('change', () => {
     resetCover();
@@ -101,14 +116,17 @@ export function bindPublishedManager(panel, editor, onSaved) {
       busy = false;
       form.inert = false;
     }
+    await refreshAfterSave('Noticia actualizada.');
+  });
+  async function refreshAfterSave(message) {
     resetCover();
     active = undefined;
     pending = false;
     form.hidden = true;
     for (const button of list.children) button.setAttribute('aria-pressed', 'false');
-    status.textContent = 'Noticia actualizada.';
+    status.textContent = message;
     onSaved();
     await load(false, true);
-  });
+  }
   return { load, isBusy: () => busy, hasPending: () => pending, dispose: resetCover };
 }

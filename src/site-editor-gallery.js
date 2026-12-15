@@ -1,4 +1,4 @@
-import { editGalleryPhoto, listEventPhotos, uploadEventPhotos } from './services/gallery.js';
+import { deleteGalleryPhoto, editGalleryPhoto, listEventPhotos, uploadEventPhotos } from './services/gallery.js';
 
 export function bindGalleryManager(panel, editor, onSaved) {
   const list = panel.querySelector('.site-photo-list');
@@ -7,6 +7,7 @@ export function bindGalleryManager(panel, editor, onSaved) {
   const form = panel.querySelector('.site-photo-form');
   const preview = form.querySelector('img');
   const consent = form.elements.consent;
+  const remove = form.querySelector('[data-delete-photo]');
   let photos = [];
   let selected;
   let busy = false;
@@ -24,6 +25,7 @@ export function bindGalleryManager(panel, editor, onSaved) {
     pending = false;
     form.reset();
     form.hidden = false;
+    remove.hidden = !photo?.updated_at;
     form.querySelector('h3').textContent = photo ? 'Editar foto' : 'Subir fotos';
     form.elements.eventName.value = photo?.event_name ?? '';
     form.elements.eventDate.value = photo?.event_date ?? '';
@@ -80,6 +82,22 @@ export function bindGalleryManager(panel, editor, onSaved) {
   panel.querySelector('[data-new-photo]').addEventListener('click', () => { if (maySwitch()) select(null); });
   panel.querySelector('[data-reload-photos]').addEventListener('click', () => void load());
   more.addEventListener('click', () => void load(true));
+  remove.addEventListener('click', async () => {
+    if (busy || !selected || !window.confirm(`¿Eliminar la foto de «${selected.event_name}» de la galería?`)) return;
+    busy = true;
+    form.inert = true;
+    try {
+      const cleaned = await deleteGalleryPhoto(selected);
+      status.textContent = cleaned ? 'Foto eliminada.' : 'Foto retirada de la galería. El archivo quedó en el almacenamiento.';
+    } catch {
+      status.textContent = 'No se pudo eliminar la foto. Recarga la lista si hubo cambios simultáneos.';
+      return;
+    } finally {
+      busy = false;
+      form.inert = false;
+    }
+    await refreshAfterSave();
+  });
   form.addEventListener('input', () => { pending = true; });
   form.elements.files.addEventListener('change', () => {
     releasePreview();
@@ -120,14 +138,17 @@ export function bindGalleryManager(panel, editor, onSaved) {
       busy = false;
       form.inert = false;
     }
+    status.textContent = 'Galería actualizada.';
+    await refreshAfterSave();
+  });
+  async function refreshAfterSave() {
     releasePreview();
     form.hidden = true;
     form.reset();
     pending = false;
     selected = undefined;
-    status.textContent = 'Galería actualizada.';
     onSaved();
     await load(false, true);
-  });
+  }
   return { load, isBusy: () => busy, hasPending: () => pending, dispose: releasePreview };
 }

@@ -7,8 +7,8 @@ import { isSupabaseConfigured, supabase } from './lib/supabase.js';
 import { editGalleryPhoto, listEventPhotos, uploadEventPhotos } from './services/gallery.js';
 import { schoolTopics, schoolValues } from './school-life.js';
 import { launchCredits } from './launch-edition.js';
-import { animateArticleCover, bindHeroDepth, bindHorizontalSwipe } from './visual-experiment.js';
-import { applyTopicContent, captureSiteDefaults, loadSiteContent, setSiteContent } from './site-content.js';
+import { animateArticleCover, bindAutomaticAdvance, bindHeroDepth, bindHorizontalSwipe } from './visual-experiment.js';
+import { applyTopicContent, captureSiteDefaults, loadSiteContent, setSiteContent, siteToggle } from './site-content.js';
 import { openSiteEditor } from './site-editor.js';
 
 const icons = { ArrowRight, BookOpen, CalendarDays, Check, ChevronDown, CircleUserRound, FileText, GraduationCap, HeartHandshake, Image, Landmark, LogIn, LogOut, Mail, MapPin, Menu, Newspaper, Phone, Quote, Send, ShieldCheck, Sparkles, Sprout, Upload, Users, X };
@@ -28,6 +28,7 @@ let manageError = false;
 let galleryPhotos = [];
 let galleryOffset = 0;
 let galleryBusy = false;
+let galleryHighlight = 0;
 let activePhoto = 0;
 let activeAlbum = [];
 let featureIndex = 0;
@@ -109,11 +110,12 @@ document.querySelector('#app').innerHTML = `
 
     <section class="container visual-carousel" id="featureCarousel" aria-labelledby="featureTitle" hidden>
       <div class="feature-heading"><h2 id="featureTitle">Historias para descubrir</h2></div>
-      <div class="feature-stage" id="featureStage" role="group" aria-label="Historias destacadas. Usa las flechas para navegar." tabindex="0"></div>
+      <div class="feature-stage" id="featureStage" data-motion-stage role="group" aria-label="Historias destacadas. Usa las flechas para navegar." tabindex="0"></div>
       <div class="feature-controls">
         <button type="button" class="button button-outline" data-feature-step="-1">Anterior</button>
-        <span id="featurePosition" role="status"></span>
+        <span id="featurePosition"></span>
         <button type="button" class="button button-outline" data-feature-step="1">Siguiente</button>
+        <button type="button" class="motion-toggle" data-motion-toggle hidden></button>
       </div>
     </section>
 
@@ -139,8 +141,12 @@ document.querySelector('#app').innerHTML = `
     <section class="section gallery-section" id="galeria">
       <div class="container">
         <div class="gallery-heading"><div class="section-heading"><h2>El colegio en fotos</h2><p>Archivo escolar, imágenes de nuestro territorio y fotos de eventos.</p></div><button type="button" class="button button-outline" data-editor-view="gallery" id="galleryUpload" hidden>${icon('upload', 18)} Subir fotos</button></div>
-        <div class="gallery-grid" id="galleryGrid" aria-busy="true"></div>
+        <div class="gallery-mosaic" data-motion-stage>
+          <button class="gallery-highlight" type="button" hidden></button>
+          <div class="gallery-grid" id="galleryGrid" aria-busy="true"></div>
+        </div>
         <p id="galleryStatus" role="status">Cargando fotografías…</p>
+        <button type="button" class="motion-toggle" data-motion-toggle hidden></button>
         <button type="button" class="button button-outline" id="galleryMore" hidden>Ver más fotos</button>
       </div>
     </section>
@@ -157,7 +163,7 @@ document.querySelector('#app').innerHTML = `
 
     <section class="section values-section" id="convivencia">
       <div class="container">
-        <div class="section-heading"><h2>Así convivimos</h2><p>Abre cada valor para ver cómo practicarlo en el colegio.</p></div>
+        <div class="values-heading"><div class="section-heading"><h2>Así convivimos</h2><p>Abre cada valor para ver cómo practicarlo en el colegio.</p></div><div class="values-avatar">${icon('users', 54)}<img alt="" /></div></div>
         <div class="value-list">${schoolValues.map(([label, example]) => `<details class="value-card"><summary>${label}${icon('chevron-down', 18)}</summary><p>${example}</p></details>`).join('')}</div>
       </div>
     </section>
@@ -193,7 +199,7 @@ document.querySelector('#app').innerHTML = `
     <div class="container footer-bottom"><span>© ${new Date().getFullYear()} ${school.shortName}</span><div class="footer-meta"><span>${school.location}, Colombia</span><span>Versión ${packageInfo.version}</span></div></div>
   </footer>
 
-  <dialog class="modal article-modal" id="articleModal"><button class="modal-close" data-close="articleModal" aria-label="Cerrar">${icon('x')}</button><div id="articleDetail"></div></dialog>
+  <dialog class="modal article-modal" id="articleModal" aria-labelledby="articleTitle"><button class="modal-close" data-close="articleModal" aria-label="Cerrar">${icon('x')}</button><div id="articleDetail"></div></dialog>
   <dialog class="modal editor-modal" id="editorModal"><button class="modal-close" data-close="editorModal" aria-label="Cerrar">${icon('x')}</button><div id="editorContent"></div></dialog>
   <dialog class="modal photo-modal" id="photoModal" aria-labelledby="photoTitle"><button class="modal-close" data-close="photoModal" aria-label="Cerrar foto">${icon('x')}</button><div id="photoDetail"></div><div class="photo-controls"><button class="button button-outline" type="button" data-photo-step="-1">Anterior</button><span id="photoPosition" role="status"></span><button class="button button-outline" type="button" data-photo-step="1">Siguiente</button></div></dialog>
   <button class="icon-button site-edit-pencil" id="siteEditButton" type="button" aria-label="Editar sitio" title="Editar sitio" hidden><span aria-hidden="true">✎</span></button>
@@ -367,11 +373,17 @@ async function refreshPublishedFeed() {
   renderNews();
 }
 
+const syncFeatureMotion = bindAutomaticAdvance(document.querySelector('#featureCarousel'), stepFeature,
+  () => document.querySelectorAll('#featureStage .feature-card').length > 1 && !document.querySelector('#featureCarousel').hidden && siteToggle('feature.auto'));
+const syncGalleryMotion = bindAutomaticAdvance(document.querySelector('#galeria'), stepGalleryHighlight,
+  () => galleryPhotos.length > 1 && !document.querySelector('#galeria').hidden && siteToggle('gallery.auto'));
+window.addEventListener('mesones:content-change', () => { syncFeatureMotion(); syncGalleryMotion(); });
+
 function renderFeatureCarousel() {
   const carousel = document.querySelector('#featureCarousel');
   const items = newsUnavailable ? [] : articles.filter((article) => article.image_url).slice(0, 5);
   carousel.hidden = items.length < 2;
-  if (carousel.hidden) return;
+  if (carousel.hidden) { syncFeatureMotion(); return; }
   featureIndex = (featureIndex + items.length) % items.length;
   const stage = document.querySelector('#featureStage');
   if (stage.dataset.items !== JSON.stringify(items.map(({ id, title, image_url }) => [id, title, image_url]))) {
@@ -387,6 +399,7 @@ function renderFeatureCarousel() {
     card.inert = position !== 'center';
   });
   document.querySelector('#featurePosition').textContent = `Historia ${featureIndex + 1} de ${items.length}`;
+  syncFeatureMotion();
 }
 
 function stepFeature(direction) {
@@ -405,6 +418,7 @@ featureStage.addEventListener('keydown', (event) => {
   stepFeature(event.key === 'ArrowRight' ? 1 : -1);
 });
 
+let releaseArticleDepth;
 function openArticle(id, trigger) {
   const article = articles.find((item) => String(item.id) === String(id));
   if (!article) return;
@@ -413,9 +427,8 @@ function openArticle(id, trigger) {
   const articleUrl = new URL(window.location.pathname, window.location.origin);
   articleUrl.searchParams.set('noticia', article.id);
   document.querySelector('#articleDetail').innerHTML = `
-    ${article.image_url ? `<img class="article-cover" src="${escapeHtml(article.image_url)}" alt="" />` : ''}
-    ${credit?.image && !article.image_path ? `<p class="article-image-credit">${escapeHtml(credit.image)}</p>` : ''}
-    <div class="article-content"><span class="article-category">${escapeHtml(categoryLabel(article.category))}</span><h2>${escapeHtml(article.title)}</h2><div class="article-meta">${formatDate(article.published_at)} · ${escapeHtml(article.author_name)}</div><p class="article-lead">${escapeHtml(article.excerpt)}</p><div class="article-text">${escapeHtml(article.content).replace(/\n/g, '<br />')}</div><button type="button" class="button button-small button-outline article-share" data-copy-link="${escapeHtml(articleUrl.href)}">Copiar enlace de la noticia</button></div>`;
+    ${article.image_url ? `<figure class="article-visual"><div class="article-depth"><div class="article-lens"><img class="article-cover" src="${escapeHtml(article.image_url)}" alt="" /></div></div>${credit?.image && !article.image_path ? `<figcaption class="article-image-credit">${escapeHtml(credit.image)}</figcaption>` : ''}</figure>` : ''}
+    <div class="article-content"><span class="article-category">${escapeHtml(categoryLabel(article.category))}</span><h2 id="articleTitle">${escapeHtml(article.title)}</h2><div class="article-meta">${formatDate(article.published_at)} · ${escapeHtml(article.author_name)}</div><p class="article-lead">${escapeHtml(article.excerpt)}</p><div class="article-text">${escapeHtml(article.content).replace(/\n/g, '<br />')}</div><button type="button" class="button button-small button-outline article-share" data-copy-link="${escapeHtml(articleUrl.href)}">Copiar enlace de la noticia</button></div>`;
   if (credit?.url) {
     const source = document.createElement('a');
     source.className = 'article-source';
@@ -428,7 +441,10 @@ function openArticle(id, trigger) {
   const dialog = document.querySelector('#articleModal');
   dialog.scrollTop = 0;
   openDialog(dialog);
-  animateArticleCover(source, dialog.querySelector('.article-cover'));
+  const depth = dialog.querySelector('.article-depth');
+  releaseArticleDepth?.();
+  if (depth) releaseArticleDepth = bindHeroDepth(depth, 3.4);
+  animateArticleCover(source, dialog.querySelector('.article-lens'));
 }
 
 function renderSchoolTopic(index) {
@@ -509,6 +525,19 @@ function renderEditor() {
 
 const galleryDate = (date) => formatDate(`${date}T12:00:00-05:00`);
 const photoLabel = (photo) => photo.label || (photo.event_date ? galleryDate(photo.event_date) : 'Sin fecha registrada');
+const highlight = document.querySelector('.gallery-highlight');
+
+function stepGalleryHighlight(direction) {
+  if (!galleryPhotos.length) return;
+  galleryHighlight = (galleryHighlight + direction + galleryPhotos.length) % galleryPhotos.length;
+  for (const [index, tile] of [...highlight.children].entries()) {
+    tile.classList.toggle('is-current', index === galleryHighlight);
+  }
+  highlight.dataset.photo = galleryHighlight;
+  highlight.setAttribute('aria-label', `Ampliar foto: ${galleryPhotos[galleryHighlight].caption || galleryPhotos[galleryHighlight].event_name}`);
+}
+
+bindHorizontalSwipe(highlight, stepGalleryHighlight);
 
 async function refreshGallery(append = false) {
   if (galleryBusy) return;
@@ -524,19 +553,13 @@ async function refreshGallery(append = false) {
     galleryPhotos = append
       ? [...galleryPhotos, ...result.photos]
       : result.photos;
-    const albums = new Map();
-    for (const photo of galleryPhotos) {
-      const key = photo.event_date ? JSON.stringify([photo.event_name, photo.event_date]) : photo.id;
-      if (!albums.has(key)) albums.set(key, []);
-      albums.get(key).push(photo);
-    }
-    grid.innerHTML = [...albums.values()].map((photos) => {
-      const [photo] = photos;
-      return `<button type="button" class="gallery-card album-card" data-photo="${galleryPhotos.indexOf(photo)}" data-stack="${photos.length > 1}">
-        <span class="album-cover"><img src="${escapeHtml(photo.url)}" alt="" loading="lazy" /></span>
-        <span><strong>${escapeHtml(photo.event_name)}</strong><small>${escapeHtml(photoLabel(photo))} · ${photos.length} ${photos.length === 1 ? 'foto' : 'fotos'}</small></span>
-      </button>`;
-    }).join('');
+    highlight.innerHTML = galleryPhotos.map((photo) => `<img src="${escapeHtml(photo.url)}" alt="" loading="lazy" />`).join('');
+    highlight.hidden = !galleryPhotos.length;
+    galleryHighlight = append ? galleryHighlight : 0;
+    stepGalleryHighlight(0);
+    grid.innerHTML = galleryPhotos.map((photo, index) => `<button type="button" class="gallery-tile" data-photo="${index}" aria-label="Ampliar foto: ${escapeHtml(photo.caption || photo.event_name)}"><img src="${escapeHtml(photo.url)}" alt="" loading="lazy" /></button>`).join('');
+    grid.hidden = galleryPhotos.length < 2;
+    syncGalleryMotion();
     status.textContent = galleryPhotos.length ? '' : 'Todavía no hay fotos publicadas.';
     more.hidden = !result.more;
   } catch {
@@ -604,13 +627,14 @@ document.addEventListener('click', async (event) => {
   const photo = target.closest('[data-photo]');
   if (photo) {
     const cover = galleryPhotos[Number(photo.dataset.photo)];
+    if (!cover) return;
     activeAlbum = cover.event_date
       ? galleryPhotos.filter((item) => item.event_name === cover.event_name && item.event_date === cover.event_date)
       : [cover];
     filmstrip.hidden = activeAlbum.length < 2;
     filmstrip.innerHTML = filmstrip.hidden ? '' : activeAlbum.map((item, index) => `<button type="button" data-photo-index="${index}" aria-label="Ver foto ${index + 1}"><img src="${escapeHtml(item.url)}" alt="" loading="lazy" /></button>`).join('');
     filmstrip.scrollLeft = 0;
-    showGalleryPhoto(0);
+    showGalleryPhoto(activeAlbum.indexOf(cover));
   }
   const thumbnail = target.closest('[data-photo-index]');
   if (thumbnail) showGalleryPhoto(Number(thumbnail.dataset.photoIndex));

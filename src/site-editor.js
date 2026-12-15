@@ -57,7 +57,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
             <label>Descripción<textarea name="caption" maxlength="180"></textarea></label>
             <label>Archivo de imagen<input name="files" type="file" accept="image/jpeg,image/png,image/webp"></label>
             <label class="site-photo-consent"><input type="checkbox" name="consent"> El colegio tiene autorización para publicar estas imágenes.</label>
-            <button class="button button-primary" type="submit">Guardar fotos</button>
+            <div class="site-admin-actions"><button class="button button-primary" type="submit">Guardar fotos</button><button class="button site-delete" type="button" data-delete-photo hidden>Eliminar foto</button></div>
           </form>
         </section>
         <section class="site-admin-panel" data-admin-panel="news" hidden>
@@ -74,7 +74,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
             <label>Categoría<select name="category" required></select></label>
             <label>Reemplazar portada<input name="cover" type="file" accept="image/jpeg,image/png,image/webp"></label>
             <label class="site-photo-consent"><input type="checkbox" name="consent"> Tengo autorización para publicar la imagen nueva.</label>
-            <button class="button button-primary">Guardar noticia</button>
+            <div class="site-admin-actions"><button class="button button-primary" type="submit">Guardar noticia</button><button class="button site-delete" type="button" data-delete-news>Eliminar noticia</button></div>
           </form>
           <h3>Propuestas y borradores</h3>
           <div class="site-admin-actions"><button type="button" class="button button-primary" data-open-editorial="review">Revisar propuestas</button><button type="button" class="button button-outline" data-open-editorial="manage">Mis propuestas</button></div>
@@ -193,7 +193,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
       label.textContent = field.label;
       const value = draft[field.key] ?? defaults[field.key] ?? '';
       const input = document.createElement(field.kind === 'plain' || String(value).length > 65 ? 'textarea' : 'input');
-      if (field.kind === 'visibility') { input.type = 'checkbox'; input.checked = value !== false; }
+      if (['visibility', 'toggle'].includes(field.kind)) { input.type = 'checkbox'; input.checked = value !== false; }
       else if (field.kind === 'image') { input.type = 'file'; input.accept = 'image/jpeg,image/png,image/webp'; }
       else {
         if (['email','tel'].includes(field.kind)) input.type = field.kind;
@@ -221,7 +221,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
             } catch { /* Empty is permitted. */ }
             input.setCustomValidity(valid ? '' : 'Usa un enlace HTTPS válido.');
           }
-          draft[field.key] = field.kind === 'visibility' ? input.checked : input.value;
+          draft[field.key] = input.type === 'checkbox' ? input.checked : input.value;
         }
         dirty = true;
         publish.disabled = busy;

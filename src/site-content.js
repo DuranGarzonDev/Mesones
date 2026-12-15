@@ -29,6 +29,7 @@ add('Portada', 'hero.place', 'Lugar', '.hero figcaption p');
   add('Portada', `hero.linkDescription.${i}`, `Descripción: ${label}`, `.hero-paths a:nth-child(${i + 1}) small`);
 });
 add('Noticias', 'feature.title', 'Título del carrusel', '#featureTitle');
+add('Noticias', 'feature.auto', 'Avanzar automáticamente cada segundo', '#featureCarousel', 'toggle');
 add('Noticias', 'spotlight.label', 'Etiqueta destacada', '.edition-spotlight .eyebrow');
 add('Noticias', 'spotlight.action', 'Botón de noticia destacada', '#editionRead');
 add('Noticias', 'search.placeholder', 'Texto del buscador', '#newsSearch', 'placeholder');
@@ -56,6 +57,8 @@ for (let i = 0; i < 6; i++) {
   add('Convivencia', `value.${i}.label`, `Valor ${i + 1}: nombre`, card + ' summary');
   add('Convivencia', `value.${i}.text`, `Valor ${i + 1}: ejemplo`, card + ' p');
 }
+add('Convivencia', 'values.avatar', 'Imagen del avatar', '.values-avatar img', 'image');
+add('Convivencia', 'values.avatar.alt', 'Descripción accesible del avatar', '.values-avatar img', 'alt');
 add('Servicios', 'service.eyebrow', 'Etiqueta de servicios', '#servicios .eyebrow');
 ['Matrículas','Certificados','PQRS','Calendario'].forEach((name, i) => {
   const card = `.service-card:nth-child(${i + 1})`;
@@ -71,6 +74,7 @@ for (const [key, label, selector] of [
 ]) add('Servicios', key, label, selector);
 add('Servicios', 'platform.url', 'Enlace HTTPS de WebColegios', '.webcolegios-card .button', 'link');
 add('Galería', 'gallery.more', 'Texto del botón para ver más', '#galleryMore');
+add('Galería', 'gallery.auto', 'Rotar la foto destacada cada segundo', '#galeria', 'toggle');
 for (const [key, label, selector] of [
   ['contact.label','Etiqueta','.contact-banner .eyebrow'],
   ['contact.title','Título','.contact-banner h2'],
@@ -94,12 +98,13 @@ add('Contacto y pie', 'contact.visible', 'Mostrar bloque de contacto', '.contact
 export const siteFields = fields;
 let defaults;
 let current = {};
+export const siteToggle = (key) => current[key] !== false;
 const plainText = (el) => [...el.childNodes].filter((node) => node.nodeType === 3).map((node) => node.textContent).join('').trim();
 
 export function captureSiteDefaults() {
   defaults = Object.fromEntries(fields.map(({ key, selector, kind }) => {
     const el = document.querySelector(selector);
-    return [key, kind === 'visibility' ? true
+    return [key, ['visibility', 'toggle'].includes(kind) ? true
       : kind === 'image' ? el?.getAttribute('src') ?? ''
       : kind === 'alt' ? el?.alt ?? ''
       : kind === 'placeholder' ? el?.placeholder ?? ''
@@ -115,6 +120,7 @@ export function setSiteContent(values, preview = false) {
   current = values ?? {};
   for (const { key, selector, kind } of fields) {
     const value = current[key];
+    if (kind === 'toggle') continue;
     if (kind === 'visibility') {
       const hidden = value === false;
       document.querySelector(selector).hidden = hidden;
@@ -166,6 +172,7 @@ export function setSiteContent(values, preview = false) {
       });
     }
   }
+  window.dispatchEvent(new Event('mesones:content-change'));
 }
 
 function replaceText(el, value) {
