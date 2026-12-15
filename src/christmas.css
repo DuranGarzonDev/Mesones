@@ -1,53 +1,17 @@
 .christmas-banner {
-  --holiday-green: #123b32;
-  --holiday-gold: #f6d487;
   position: relative;
   isolation: isolate;
-  overflow: hidden;
-  color: #fff7e5;
-  background:
-    radial-gradient(ellipse at 50% -35%, #a6ae6750, transparent 60%),
-    repeating-linear-gradient(122deg, #ffffff09 0 1px, transparent 1px 6px),
-    linear-gradient(105deg, #0d2925, var(--holiday-green) 50%, #0d2925);
-  border-block: 1px solid #d1b37266;
-}
-.christmas-inner {
   display: grid;
-  grid-template-columns: minmax(50px, 112px) minmax(0, 1fr) minmax(50px, 112px);
   place-items: center;
-  gap: .6rem clamp(.5rem, 2.5vw, 2rem);
-  max-width: 920px;
-  padding-block: clamp(1.85rem, 4vw, 3rem) clamp(1rem, 3vw, 1.7rem);
+  min-height: clamp(18rem, 34vw, 34rem);
+  overflow: hidden;
+  background: #0a2b32;
+  color: #fff7e5;
 }
-.christmas-copy { text-align: center; overflow-wrap: anywhere; }
-.christmas-copy h2 { margin: 0; color: var(--holiday-gold); font: 720 clamp(1.55rem, 4vw, 2.75rem)/1.08 var(--serif); }
-.christmas-copy p { margin: .55rem 0 0; font-size: clamp(.85rem, 1.5vw, 1rem); }
-.christmas-copy p:empty { display: none; }
-.christmas-figure { width: 100%; max-height: 105px; object-fit: contain; filter: drop-shadow(0 6px 10px #071a1590); }
-.christmas-audio { grid-column: 2; min-height: 44px; padding: .32rem .85rem; border: 1px solid #ebd08d80; border-radius: 2rem; background: #081d1990; color: #fff7e5; cursor: pointer; font-weight: 700; font-size: .84rem; }
-.christmas-audio:hover { background: #081d19; border-color: var(--holiday-gold); }
-.christmas-audio:focus-visible { outline: 2px solid var(--holiday-gold); outline-offset: 3px; }
-.christmas-garland {
-  position: absolute;
-  inset: 0 0 auto;
-  display: flex;
-  padding-inline: 3%;
-  justify-content: space-around;
-  pointer-events: none;
-  height: 18px;
-  border-bottom: 1px solid #ab946459;
-  border-radius: 0 0 46% 46%;
-}
-.christmas-garland span { width: 5px; height: 8px; margin-top: 13px; border-radius: 55%; background: #ffe5a0; box-shadow: 0 0 12px 3px #f9c8628c; }
-.christmas-garland span:nth-child(3n) { margin-top: 9px; background: #edf6c2; }
-.christmas-edition .hero::before {
-  background:
-    radial-gradient(ellipse at 85% 12%, var(--hero-glow, #376b53), transparent 60%),
-    repeating-linear-gradient(58deg, transparent 0 12px, #f3c98114 12px 13px),
-    repeating-linear-gradient(122deg, transparent 0 12px, #f3c98114 12px 13px);
-}
+.christmas-art { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 52% center; }
+.christmas-banner::after { position: absolute; inset: 0; z-index: -1; content: ''; background: radial-gradient(ellipse at center, #06171c91, transparent 76%); }
+.christmas-inner { max-width: 700px; padding-block: 2rem; text-align: center; overflow-wrap: anywhere; text-shadow: 0 2px 14px #071719; }
+.christmas-inner h2 { margin: 0; color: #ffe0a1; font: 740 clamp(2.15rem, 5vw, 5rem)/1.03 var(--serif); }
+.christmas-inner p { margin: .75rem auto 0; max-width: 43ch; font-size: clamp(.95rem, 2vw, 1.2rem); }
+.christmas-inner p:empty { display: none; }
 .christmas-edition .footer { border-top: 3px double #ab9464; }
-@media (max-width: 480px) {
-  .christmas-inner { grid-template-columns: 36px minmax(0, 1fr) 36px; padding-inline: 0; }
-  .christmas-figure { max-height: 58px; }
-}

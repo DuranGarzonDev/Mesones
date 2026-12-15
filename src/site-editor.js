@@ -7,13 +7,13 @@ import { bindAppearanceEditor } from './site-editor-appearance.js';
 
 const sectionTargets = {
   Portada: '#inicio', Noticias: '#noticias', Galería: '#galeria',
-  'Nuestro colegio': '#institucion', Convivencia: '#convivencia', Servicios: '#servicios',
+  'Nuestro colegio': '#institucion', 'Agenda escolar': '#agenda', 'Aviso urgente': '#aviso-urgente',
+  'Rincón estudiantil': '#rincon-estudiantil', Servicios: '#servicios',
   'Contacto y pie': '.footer',
 };
 
 const sectionLabels = {
   'Nuestro colegio': 'Acerca de nosotros',
-  Convivencia: 'Acuerdos para convivir',
   Servicios: 'Información y servicios',
   Galería: 'El colegio en fotos',
 };
@@ -58,10 +58,10 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
             <div class="site-christmas-settings" hidden>
               <label>Saludo navideño<input type="text" data-christmas-title maxlength="90"></label>
               <label>Mensaje para las familias<textarea data-christmas-message maxlength="180" rows="3"></textarea></label>
-              <label><input type="checkbox" data-christmas-music> Habilitar música navideña</label>
-              <label><input type="checkbox" data-christmas-autoplay> Intentar reproducir al entrar</label>
-              <small>En la vista previa, pulsa «Escuchar música» en la franja navideña.</small>
+              <label>Imagen completa del banner<input type="file" data-christmas-banner accept="image/jpeg,image/png,image/webp"></label>
+              <button class="site-color-link" type="button" data-reset-christmas-banner>Usar imagen original</button>
             </div>
+            <label class="site-event-sound" hidden><input type="checkbox" data-event-sound> Sonido breve de bienvenida</label>
             <div class="site-event-images"></div>
           </fieldset>
         </section>
@@ -257,10 +257,10 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
       label.textContent = field.label;
       const value = draft[field.key] ?? defaults[field.key] ?? '';
       const input = document.createElement(field.kind === 'plain' || String(value).length > 65 ? 'textarea' : 'input');
-      if (field.kind === 'visibility') { input.type = 'checkbox'; input.checked = value !== false; }
+      if (['visibility', 'flag'].includes(field.kind)) { input.type = 'checkbox'; input.checked = value === true; }
       else if (field.kind === 'image') { input.type = 'file'; input.accept = 'image/jpeg,image/png,image/webp'; }
       else {
-        if (['email','tel'].includes(field.kind)) input.type = field.kind;
+        if (['email','tel','date'].includes(field.kind)) input.type = field.kind;
         if (field.kind === 'link') input.type = 'url';
         input.value = value;
         input.maxLength = 1000;

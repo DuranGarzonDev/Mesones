@@ -8,13 +8,20 @@ export function bindAppearanceEditor(panel, getDraft, getPreviewUrl, change, cha
   const decorations = panel.querySelector('.site-event-images');
   const usePalette = panel.querySelector('[data-use-event-palette]');
   const christmas = panel.querySelector('.site-christmas-settings');
-  const christmasInputs = Object.fromEntries(['title', 'message', 'music', 'autoplay'].map((name) => [name, christmas.querySelector(`[data-christmas-${name}]`)]));
+  const christmasInputs = Object.fromEntries(['title', 'message'].map((name) => [name, christmas.querySelector(`[data-christmas-${name}]`)]));
+  const christmasBanner = christmas.querySelector('[data-christmas-banner]');
+  const sound = panel.querySelector('[data-event-sound]');
+  christmasBanner.addEventListener('change', () => changeImage('appearance.christmas.banner', christmasBanner));
+  christmas.querySelector('[data-reset-christmas-banner]').addEventListener('click', () => {
+    christmasBanner.value = '';
+    changeImage('appearance.christmas.banner');
+  });
+  sound.addEventListener('input', () => change({ 'appearance.event.sound': sound.checked }));
   areas.replaceChildren(...Object.entries(colorAreas).map(([key, { label }]) => new Option(label, key)));
   events.replaceChildren(...Object.entries(eventThemes).map(([key, { label }]) => new Option(label, key)));
   for (const [name, input] of Object.entries(christmasInputs)) {
     input.addEventListener('input', () => {
-      if (name === 'music') christmasInputs.autoplay.disabled = !input.checked;
-      change({ [`appearance.christmas.${name}`]: input.type === 'checkbox' ? input.checked : input.value });
+      change({ [`appearance.christmas.${name}`]: input.value });
     });
   }
 
@@ -47,14 +54,14 @@ export function bindAppearanceEditor(panel, getDraft, getPreviewUrl, change, cha
     const event = events.value;
     const { images = [], palette } = eventThemes[event];
     usePalette.hidden = !palette;
+    sound.closest('label').hidden = event === 'none';
+    sound.checked = getDraft()['appearance.event.sound'] !== false;
     christmas.hidden = event !== 'christmas';
     if (!christmas.hidden) {
       for (const [name, input] of Object.entries(christmasInputs)) {
         const value = getDraft()[`appearance.christmas.${name}`];
-        if (input.type === 'checkbox') input.checked = value !== false;
-        else input.value = value ?? christmasDefaults[name];
+        input.value = value ?? christmasDefaults[name];
       }
-      christmasInputs.autoplay.disabled = !christmasInputs.music.checked;
     }
     decorations.replaceChildren(...images.map((name, index) => {
       const key = eventImageKey(event, index);
@@ -69,7 +76,7 @@ export function bindAppearanceEditor(panel, getDraft, getPreviewUrl, change, cha
         if (changeImage(key, input, ['image/png', 'image/webp'])) image.src = getPreviewUrl(key);
       });
       const label = document.createElement('label');
-      label.append(event === 'christmas' ? ['Ilustración izquierda', 'Ilustración derecha'][index] : `Figura ${index + 1}`, input);
+      label.append(`Figura ${index + 1}`, input);
       const reset = document.createElement('button');
       reset.type = 'button';
       reset.className = 'site-color-link';

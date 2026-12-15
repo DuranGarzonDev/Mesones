@@ -1,6 +1,7 @@
 import { supabase } from './lib/supabase.js';
 import { optimizeImage } from './services/news.js';
 import { applySiteAppearance } from './site-appearance.js';
+import { agendaSlots, applySchoolAgenda } from './school-agenda.js';
 
 const publicImage = (value) => {
   if (typeof value !== 'string') return false;
@@ -18,7 +19,7 @@ const add = (group, key, label, selector, kind = 'text') => fields.push({ group,
 add('Marca y navegación', 'logo', 'Escudo (encabezado y pie)', '.brand-mark img, .footer-brand img', 'image');
 add('Marca y navegación', 'brand', 'Nombre corto', '.brand strong');
 add('Marca y navegación', 'brandTag', 'Subtítulo de marca', '.brand small');
-for (const [id, label] of [['noticias','Noticias'], ['galeria','Galería'], ['institucion','Nuestro colegio'], ['servicios','Servicios']]) {
+for (const [id, label] of [['noticias','Noticias'], ['galeria','Galería'], ['institucion','Nuestro colegio'], ['agenda','Agenda'], ['servicios','Servicios']]) {
   add('Marca y navegación', 'nav.' + id, label, `#navLinks a[href="#${id}"]`);
 }
 add('Portada', 'hero.image', 'Foto principal', '.hero-photo img', 'image');
@@ -33,16 +34,16 @@ add('Noticias', 'feature.title', 'Título del carrusel', '#featureTitle');
 add('Noticias', 'search.placeholder', 'Texto del buscador', '#newsSearch', 'placeholder');
 add('Noticias', 'search.label', 'Etiqueta del buscador', '.news-search');
 add('Noticias', 'filter.all', 'Filtro Todas', '[data-category="todas"]');
-for (const [key, label] of [['institucional','Institucional'], ['academico','Académico'], ['eventos','Eventos'], ['logros','Logros'], ['comunidad','Comunidad']]) {
+for (const [key, label] of [['institucional','Institucional'], ['academico','Académico'], ['eventos','Eventos'], ['logros','Logros'], ['comunidad','Comunidad'], ['estudiantil','Estudiantil']]) {
   add('Noticias', 'filter.' + key, 'Filtro: ' + label, `[data-category="${key}"]`);
 }
 add('Noticias', 'contribute.title', 'Título de participación', '.news-contribute h3');
 add('Noticias', 'contribute.text', 'Texto de participación', '.news-contribute p');
 add('Noticias', 'contribute.action', 'Botón de participación', '.news-contribute a');
-for (const [id, group] of [['noticias','Noticias'], ['galeria','Galería'], ['institucion','Nuestro colegio'], ['convivencia','Convivencia'], ['servicios','Servicios']]) {
+for (const [id, group] of [['noticias','Noticias'], ['galeria','Galería'], ['institucion','Nuestro colegio'], ['agenda','Agenda escolar'], ['rincon-estudiantil','Rincón estudiantil'], ['servicios','Servicios']]) {
   add(group, id + '.visible', 'Mostrar sección', '#' + id, 'visibility');
   add(group, id + '.title', 'Título de sección', '#' + id + ' .section-heading h2', 'plain');
-  if (['galeria','institucion','convivencia'].includes(id)) add(group, id + '.description', 'Introducción', '#' + id + ' .section-heading p');
+  if (['galeria','institucion','agenda','rincon-estudiantil'].includes(id)) add(group, id + '.description', 'Introducción', '#' + id + ' .section-heading p');
 }
 for (let i = 0; i < 3; i++) {
   add('Nuestro colegio', `topic.${i}.label`, `Tema ${i + 1}: botón`, `[data-topic="${i}"]`);
@@ -50,13 +51,16 @@ for (let i = 0; i < 3; i++) {
     add('Nuestro colegio', `topic.${i}.${part}`, `Tema ${i + 1}: ${label}`, `[data-topic-field="topic.${i}.${part}"]`);
   }
 }
-for (let i = 0; i < 6; i++) {
-  const card = `.value-card:nth-child(${i + 1})`;
-  add('Convivencia', `value.${i}.label`, `Acuerdo ${i + 1}: nombre`, card + ' h3');
-  add('Convivencia', `value.${i}.text`, `Valor ${i + 1}: ejemplo`, card + ' p');
+for (let i = 0; i < agendaSlots; i++) {
+  add('Agenda escolar', `agenda.${i}.title`, `Actividad ${i + 1}: título`, null, 'config');
+  add('Agenda escolar', `agenda.${i}.date`, `Actividad ${i + 1}: fecha`, null, 'date');
+  add('Agenda escolar', `agenda.${i}.details`, `Actividad ${i + 1}: lugar y detalles`, null, 'config');
 }
-add('Convivencia', 'values.avatar', 'Imagen del avatar', '.values-avatar img', 'image');
-add('Convivencia', 'values.avatar.alt', 'Descripción accesible del avatar', '.values-avatar img', 'alt');
+add('Aviso urgente', 'notice.enabled', 'Mostrar aviso urgente', null, 'flag');
+add('Aviso urgente', 'notice.message', 'Mensaje del aviso', null, 'config');
+add('Aviso urgente', 'notice.until', 'Mostrar hasta esta fecha inclusive (opcional)', null, 'date');
+add('Rincón estudiantil', 'student.empty', 'Texto cuando no hay publicaciones', '.student-empty');
+add('Rincón estudiantil', 'student.action', 'Texto del enlace para proponer', '.student-submit');
 add('Servicios', 'service.eyebrow', 'Etiqueta de servicios', '#servicios .eyebrow');
 ['Matrículas','Certificados','PQRS','Calendario'].forEach((name, i) => {
   const card = `.service-card:nth-child(${i + 1})`;
@@ -99,8 +103,8 @@ const plainText = (el) => [...el.childNodes].filter((node) => node.nodeType === 
 
 export function captureSiteDefaults() {
   defaults = Object.fromEntries(fields.map(({ key, selector, kind }) => {
-    const el = document.querySelector(selector);
-    return [key, kind === 'visibility' ? true
+    const el = selector ? document.querySelector(selector) : null;
+    return [key, kind === 'flag' ? false : kind === 'visibility' ? true
       : kind === 'image' ? el?.getAttribute('src') ?? ''
       : kind === 'alt' ? el?.alt ?? ''
       : kind === 'placeholder' ? el?.placeholder ?? ''
@@ -114,8 +118,10 @@ export function captureSiteDefaults() {
 export function setSiteContent(values, preview = false) {
   if (!defaults) captureSiteDefaults();
   current = values ?? {};
+  applySchoolAgenda(current);
   applySiteAppearance(current, (url) => publicImage(url) || (preview && typeof url === 'string' && url.startsWith('blob:')), preview);
   for (const { key, selector, kind } of fields) {
+    if (!selector) continue;
     const value = current[key];
     if (kind === 'visibility') {
       const hidden = value === false;

@@ -5,7 +5,7 @@ import { categories, school } from './config.js';
 import { createArticleProposal, decideArticle, getCurrentEditor, listOwnArticles, listPublishedNews, listReviewQueue, requestPasswordReset, signIn, signOut, updateArticle, updatePassword } from './services/news.js';
 import { isSupabaseConfigured, supabase } from './lib/supabase.js';
 import { editGalleryPhoto, listEventPhotos, uploadEventPhotos } from './services/gallery.js';
-import { schoolTopics, schoolValues } from './school-life.js';
+import { schoolTopics } from './school-life.js';
 import { launchCredits } from './launch-edition.js';
 import { animateArticleCover, bindAutomaticAdvance, bindHeroDepth, bindHorizontalSwipe } from './visual-experiment.js';
 import { applyTopicContent, captureSiteDefaults, loadSiteContent, setSiteContent } from './site-content.js';
@@ -64,7 +64,7 @@ document.querySelector('#app').innerHTML = `
       </a>
       <button class="icon-button mobile-menu-button" id="menuButton" aria-label="Abrir menú" aria-expanded="false">${icon('menu')}</button>
       <div class="nav-links" id="navLinks">
-        <a href="#noticias">Noticias</a><a href="#galeria">Galería</a><a href="#institucion">Nuestro colegio</a><a href="#servicios">Servicios</a>
+        <a href="#noticias">Noticias</a><a href="#galeria">Galería</a><a href="#institucion">Nuestro colegio</a><a href="#agenda">Agenda</a><a href="#servicios">Servicios</a>
         <div class="editor-nav">
           <button class="button button-small button-outline" id="editorButton">${icon('log-in', 17)} Acceso editorial</button>
           <div class="profile-controls" id="profileControls" hidden>
@@ -89,6 +89,7 @@ document.querySelector('#app').innerHTML = `
   </header>
 
   <main id="contenido">
+    <aside id="aviso-urgente" class="urgent-notice" aria-label="Aviso urgente" hidden><div class="container"><strong>Aviso urgente</strong><span></span></div></aside>
     <section class="hero">
       <div class="container hero-layout">
         <figure class="hero-photo">
@@ -106,6 +107,7 @@ document.querySelector('#app').innerHTML = `
     <section class="container visual-carousel" id="featureCarousel" aria-labelledby="featureTitle" hidden>
       <div class="feature-heading"><h2 id="featureTitle">Historias para descubrir</h2></div>
       <div class="feature-stage" id="featureStage" role="group" aria-label="Historias destacadas. Usa las flechas para navegar." tabindex="0"></div>
+      <div class="feature-float-controls"><button type="button" data-feature-step="-1" aria-label="Historia anterior">‹</button><button type="button" data-feature-step="1" aria-label="Historia siguiente">›</button><button type="button" data-feature-pause aria-pressed="false" aria-label="Pausar historias">Ⅱ</button></div>
     </section>
 
     <section class="section news-section" id="noticias">
@@ -149,15 +151,20 @@ document.querySelector('#app').innerHTML = `
       </div>
     </section>
 
-    <section class="section values-section" id="convivencia">
+    <section class="section agenda-section" id="agenda">
       <div class="container">
-        <div class="values-layout">
-          <div class="values-heading">
-            <div class="section-heading"><h2>Acuerdos para convivir</h2><p>Seis acciones que podemos practicar en el aula, en el recreo y en casa.</p></div>
-            <div class="values-avatar">${icon('heart-handshake', 92)}<img alt="" /></div>
-          </div>
-          <ul class="value-list">${schoolValues.map(([label, example, glyph]) => `<li class="value-card"><span class="value-icon">${icon(glyph, 23)}</span><div><h3>${label}</h3><p>${example}</p></div></li>`).join('')}</ul>
-        </div>
+        <div class="section-heading"><h2>Agenda escolar</h2><p>Próximas reuniones, actividades y fechas importantes para las familias.</p></div>
+        <ul class="agenda-list"></ul>
+        <p class="agenda-empty">Por ahora no hay próximas actividades publicadas.</p>
+      </div>
+    </section>
+
+    <section class="section student-section" id="rincon-estudiantil">
+      <div class="container">
+        <div class="section-heading"><h2>Rincón estudiantil</h2><p>Crónicas, dibujos y proyectos contados por estudiantes de Los Mesones.</p></div>
+        <div class="student-grid"></div>
+        <p class="student-empty">Aquí aparecerán los trabajos estudiantiles que publique el equipo editorial.</p>
+        <a class="button button-outline student-submit" href="mailto:${school.email}?subject=Propuesta%20para%20el%20Rinc%C3%B3n%20estudiantil">${icon('mail', 17)} Proponer un trabajo</a>
       </div>
     </section>
 
@@ -168,7 +175,7 @@ document.querySelector('#app').innerHTML = `
           <article class="service-card"><span>${icon('graduation-cap', 26)}</span><h3>Matrículas</h3><p>Consulta directamente con la institución los requisitos, fechas y disponibilidad de cupos.</p><a href="mailto:${school.email}?subject=Consulta%20sobre%20matr%C3%ADculas">Solicitar información ${icon('arrow-right', 16)}</a></article>
           <article class="service-card"><span>${icon('file-text', 26)}</span><h3>Certificados</h3><p>Solicita certificados de estudio, constancias de matrícula y documentos académicos.</p><a href="mailto:${school.email}?subject=Solicitud%20de%20certificado">Iniciar solicitud ${icon('arrow-right', 16)}</a></article>
           <article class="service-card"><span>${icon('mail', 26)}</span><h3>PQRS</h3><p>Envía peticiones, quejas, reclamos, sugerencias o felicitaciones al correo institucional.</p><a href="mailto:${school.email}?subject=PQRS">Enviar PQRS ${icon('arrow-right', 16)}</a></article>
-          <article class="service-card"><span>${icon('calendar-days', 26)}</span><h3>Calendario escolar</h3><p>Revisa las noticias institucionales para conocer fechas y actividades académicas.</p><a href="#noticias">Consultar novedades ${icon('arrow-right', 16)}</a></article>
+          <article class="service-card"><span>${icon('calendar-days', 26)}</span><h3>Calendario escolar</h3><p>Consulta las próximas fechas y actividades académicas.</p><a href="#agenda">Ver agenda ${icon('arrow-right', 16)}</a></article>
         </div>
         <div class="webcolegios-card">
           <span class="webcolegios-icon">${icon('graduation-cap', 28)}</span>
@@ -187,7 +194,7 @@ document.querySelector('#app').innerHTML = `
     <div class="container footer-grid">
       <div class="footer-brand"><img src="./assets/logo.png" alt="Escudo de ${school.shortName}" /><div><strong>${school.name}</strong><p>Periódico escolar de Teorama, Norte de Santander</p></div></div>
       <div><h3>Contacto</h3><a href="mailto:${school.email}">${school.email}</a><a href="tel:+573176184560">+57 ${school.phone}</a><span>${school.address}</span></div>
-      <div><h3>Navegación</h3><a href="#noticias">Noticias</a><a href="#institucion">Institución</a><a href="#servicios">Servicios</a></div>
+      <div><h3>Navegación</h3><a href="#noticias">Noticias</a><a href="#institucion">Institución</a><a href="#agenda">Agenda escolar</a><a href="#rincon-estudiantil">Rincón estudiantil</a><a href="#servicios">Servicios</a></div>
     </div>
     <div class="container footer-bottom"><span>© ${new Date().getFullYear()} ${school.shortName}</span><div class="footer-meta"><span>${school.location}, Colombia</span><span>Versión ${packageInfo.version}</span></div></div>
   </footer>
@@ -317,6 +324,10 @@ function renderNews() {
   const grid = document.querySelector('#newsGrid');
   const count = document.querySelector('#newsCount');
   if (newsLoading) return;
+  const studentItems = newsUnavailable ? [] : articles.filter(({ category }) => category === 'estudiantil');
+  document.querySelector('.student-empty').hidden = studentItems.length > 0;
+  document.querySelector('.student-grid').innerHTML = studentItems.map(({ id, title, excerpt, image_url }) => `
+    <article class="student-card">${image_url ? `<img src="${escapeHtml(image_url)}" alt="" loading="lazy">` : ''}<div><h3>${escapeHtml(title)}</h3><p>${escapeHtml(excerpt)}</p><button type="button" class="button button-small button-outline" data-article="${escapeHtml(id)}" aria-label="Leer ${escapeHtml(title)}">Leer trabajo</button></div></article>`).join('');
   renderFeatureCarousel();
   if (newsUnavailable) {
     count.textContent = '';
@@ -366,6 +377,7 @@ function renderFeatureCarousel() {
   if (carousel.hidden) return;
   featureIndex = (featureIndex + items.length) % items.length;
   const stage = document.querySelector('#featureStage');
+  carousel.querySelector('.feature-float-controls').hidden = items.length < 2;
   if (stage.dataset.items !== JSON.stringify(items.map(({ id, title, image_url }) => [id, title, image_url]))) {
     stage.dataset.items = JSON.stringify(items.map(({ id, title, image_url }) => [id, title, image_url]));
     stage.innerHTML = items.map((article) => `<button class="feature-card" type="button"><img src="${escapeHtml(article.image_url)}" alt="" loading="lazy" /><strong>${escapeHtml(article.title)}</strong></button>`).join('');
@@ -386,7 +398,21 @@ function stepFeature(direction) {
 }
 
 const featureStage = document.querySelector('#featureStage');
-bindAutomaticAdvance(featureStage, stepFeature, () => featureStage.children.length > 1);
+const featureControls = document.querySelector('.feature-float-controls');
+featureControls.style.setProperty('--control-left', `${32 + Math.floor(Math.random() * 20)}%`);
+featureControls.style.setProperty('--control-right', `${32 + Math.floor(Math.random() * 20)}%`);
+const featurePause = featureControls.querySelector('[data-feature-pause]');
+bindAutomaticAdvance(featureStage, stepFeature, () => featureStage.children.length > 1 && featurePause.getAttribute('aria-pressed') === 'false');
+featureControls.addEventListener('click', (event) => {
+  const step = event.target.closest('[data-feature-step]');
+  if (step) stepFeature(Number(step.dataset.featureStep));
+  if (event.target === featurePause) {
+    const paused = featurePause.getAttribute('aria-pressed') !== 'true';
+    featurePause.setAttribute('aria-pressed', String(paused));
+    featurePause.setAttribute('aria-label', paused ? 'Reanudar historias' : 'Pausar historias');
+    featurePause.textContent = paused ? '▶' : 'Ⅱ';
+  }
+});
 bindHorizontalSwipe(featureStage, stepFeature);
 bindHorizontalSwipe(document.querySelector('#photoDetail'), (direction) => showGalleryPhoto(activePhoto + direction),
   (target) => target.matches('img'));

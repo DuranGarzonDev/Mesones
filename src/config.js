@@ -15,6 +15,7 @@ export const categories = [
   { value: 'eventos', label: 'Eventos' },
   { value: 'logros', label: 'Logros' },
   { value: 'comunidad', label: 'Comunidad' },
+  { value: 'estudiantil', label: 'Estudiantil' },
 ];
 
 export const fallbackNews = [

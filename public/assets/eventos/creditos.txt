@@ -1,0 +1,3 @@
+fantasma-noto.png y celebracion-noto.png son recursos de Noto Emoji.
+Copyright The Noto Project Authors. Licencia Apache 2.0 (LICENSE-NOTO.txt).
+Origen: https://github.com/googlefonts/noto-emoji/tree/main/3D/png/128

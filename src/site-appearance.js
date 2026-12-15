@@ -1,5 +1,6 @@
 import './site-appearance.css';
 import { applyChristmas } from './christmas.js';
+import { applyHolidaySound } from './holiday-sound.js';
 
 export const colorAreas = {
   general: { label: 'Paleta general', target: '#app', colors: {
@@ -31,9 +32,11 @@ export const colorAreas = {
     '--paper': ['Fondo', '#fbfbf8'], '--ink': ['Texto', '#181d33'], '--forest-900': ['Títulos', '#171f46'],
     '--school-panel': ['Tarjeta de temas', '#171f46'], '--gold': ['Acentos', '#ddfa6a'],
   } },
-  values: { label: 'Acuerdos para convivir', target: '#convivencia', colors: {
-    '--section-surface': ['Fondo', '#edf3f1'], '--values-panel': ['Panel del título', '#173c4c'],
-    '--values-avatar': ['Fondo del avatar', '#dff4ab'], '--values-card': ['Tarjetas', '#ffffff'], '--values-copy': ['Texto de las tarjetas', '#44545b'],
+  agenda: { label: 'Agenda escolar', target: '#agenda', colors: {
+    '--section-surface': ['Fondo', '#edf3f1'], '--forest-900': ['Títulos', '#171f46'], '--forest-700': ['Fechas', '#263fc5'],
+  } },
+  student: { label: 'Rincón estudiantil', target: '#rincon-estudiantil', colors: {
+    '--section-surface': ['Fondo', '#f8f2e6'], '--forest-900': ['Títulos', '#171f46'],
   } },
   services: { label: 'Información y servicios', target: '#servicios', colors: {
     '--section-surface': ['Fondo', '#fbfbf8'], '--forest-900': ['Títulos', '#171f46'],
@@ -49,9 +52,9 @@ export const colorAreas = {
 
 export const eventThemes = {
   none: { label: 'Sin decoración' },
-  halloween: { label: 'Halloween', images: ['calabaza', 'esqueleto'], palette: ['#fff8ef', '#352439', '#2d173b', '#853a15', '#ffad51'] },
-  christmas: { label: 'Navidad', images: ['arbol', 'regalo'], palette: ['#f8fbf7', '#18372c', '#173728', '#8a2439', '#f5cb68'] },
-  newyear: { label: 'Año Nuevo', images: ['fuegos', 'confeti'], palette: ['#fffbee', '#24263d', '#211c47', '#514398', '#ffd369'] },
+  halloween: { label: 'Halloween', images: ['calabaza', 'fantasma-noto'], palette: ['#fff8ef', '#352439', '#2d173b', '#853a15', '#ffad51'] },
+  christmas: { label: 'Navidad', palette: ['#f8fbf7', '#18372c', '#173728', '#8a2439', '#f5cb68'] },
+  newyear: { label: 'Año Nuevo', images: ['fuegos', 'celebracion-noto'], palette: ['#fffbee', '#24263d', '#211c47', '#514398', '#ffd369'] },
 };
 
 const decorationPositions = [
@@ -81,7 +84,8 @@ export function applySiteAppearance(values, isAllowedImage, preview) {
     const custom = values[eventImageKey(event, index)];
     return isAllowedImage(custom) ? custom : stockEventImage(name);
   });
-  applyChristmas(event === 'christmas', values, images, preview);
+  applyChristmas(event === 'christmas', values, isAllowedImage);
+  applyHolidaySound(event, values['appearance.event.sound'] !== false, preview);
   const existing = document.querySelector('.event-decoration');
   if (!images || event === 'christmas') {
     existing?.remove();
