@@ -5,10 +5,10 @@ export const schoolTopics = [
 ];
 
 export const schoolValues = [
-  ['Respeto', 'Escucho la idea de otra persona sin interrumpir, aunque piense distinto.'],
-  ['Responsabilidad', 'Cumplo mi parte del trabajo y aviso si necesito ayuda.'],
-  ['Solidaridad', 'Si alguien se queda por fuera de un juego, lo invito a participar.'],
-  ['Honestidad', 'Si cometo un error, lo reconozco y busco cómo corregirlo.'],
-  ['Excelencia', 'Reviso mi trabajo, aprendo de los errores y vuelvo a intentarlo.'],
-  ['Cuidado del entorno', 'Recojo lo que uso y dejo limpio el espacio para quienes vienen después.'],
+  ['Respeto', 'Escucho la idea de otra persona sin interrumpir, aunque piense distinto.', 'users'],
+  ['Responsabilidad', 'Cumplo mi parte del trabajo y aviso si necesito ayuda.', 'check'],
+  ['Solidaridad', 'Si alguien se queda por fuera de un juego, lo invito a participar.', 'heart-handshake'],
+  ['Honestidad', 'Si cometo un error, lo reconozco y busco cómo corregirlo.', 'shield-check'],
+  ['Excelencia', 'Reviso mi trabajo, aprendo de los errores y vuelvo a intentarlo.', 'sparkles'],
+  ['Cuidado del entorno', 'Recojo lo que uso y dejo limpio el espacio para quienes vienen después.', 'sprout'],
 ];

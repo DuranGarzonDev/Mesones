@@ -12,7 +12,7 @@ const sectionTargets = {
 
 const sectionLabels = {
   'Nuestro colegio': 'Acerca de nosotros',
-  Convivencia: 'Así convivimos',
+  Convivencia: 'Acuerdos para convivir',
   Servicios: 'Información y servicios',
   Galería: 'El colegio en fotos',
 };
@@ -193,7 +193,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
       label.textContent = field.label;
       const value = draft[field.key] ?? defaults[field.key] ?? '';
       const input = document.createElement(field.kind === 'plain' || String(value).length > 65 ? 'textarea' : 'input');
-      if (['visibility', 'toggle'].includes(field.kind)) { input.type = 'checkbox'; input.checked = value !== false; }
+      if (field.kind === 'visibility') { input.type = 'checkbox'; input.checked = value !== false; }
       else if (field.kind === 'image') { input.type = 'file'; input.accept = 'image/jpeg,image/png,image/webp'; }
       else {
         if (['email','tel'].includes(field.kind)) input.type = field.kind;

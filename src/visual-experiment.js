@@ -35,35 +35,22 @@ export function bindHeroDepth(hero, intensity = 1) {
   return () => motion.removeEventListener('change', reset);
 }
 
-export function bindAutomaticAdvance(section, step, isEnabled) {
-  const control = section.querySelector('[data-motion-toggle]');
+export function bindAutomaticAdvance(surface, step, hasItems) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let inView = false;
-  let paused = false;
   let lastInteraction = -Infinity;
   const markInteraction = () => { lastInteraction = performance.now(); };
   for (const event of ['pointerdown', 'pointerup', 'keydown']) {
-    section.addEventListener(event, markInteraction);
+    surface.addEventListener(event, markInteraction);
   }
-  const sync = () => {
-    control.hidden = !isEnabled() || reduced.matches;
-    control.textContent = paused ? 'Reanudar avance automático' : 'Pausar avance automático';
-  };
-  control.addEventListener('click', () => {
-    paused = !paused;
-    sync();
-  });
-  new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; }).observe(section.querySelector('[data-motion-stage]'));
-  reduced.addEventListener('change', sync);
+  new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; }).observe(surface);
   window.setInterval(() => {
-    if (!isEnabled() || paused || reduced.matches || document.hidden || !inView) return;
-    if (section.matches(':hover') && matchMedia('(hover: hover)').matches) return;
-    if (section.contains(document.activeElement) && document.activeElement !== control) return;
+    if (!hasItems() || reduced.matches || document.hidden || !inView) return;
+    if (surface.matches(':hover') && matchMedia('(hover: hover)').matches) return;
+    if (surface.contains(document.activeElement)) return;
     if (document.querySelector('dialog[open]') || performance.now() - lastInteraction < 1000) return;
     step(1);
   }, 1000);
-  sync();
-  return sync;
 }
 
 export function bindHorizontalSwipe(surface, onStep, startsOn = () => true) {
