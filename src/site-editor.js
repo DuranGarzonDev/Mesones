@@ -38,21 +38,18 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
         <section class="site-admin-panel" data-admin-panel="content">
           <h2>Contenido del sitio</h2>
           <p>Edita textos, imágenes y la visibilidad de las secciones existentes. La estructura se gestiona en el código.</p>
-          <div class="site-section-picker" role="group" aria-label="Secciones editables"></div>
-          <h3 class="site-selected-section"></h3>
+          <label class="site-section-picker">Sección para editar<select disabled></select></label>
           <div class="site-edit-fields"></div>
         </section>
         <section class="site-admin-panel" data-admin-panel="appearance" hidden>
           <h2>Colorimetría</h2>
-          <fieldset class="site-color-settings" disabled>
-            <legend>Colores del sitio</legend>
+          <details class="site-editor-group" open><summary>Colores del sitio</summary><fieldset class="site-color-settings" disabled>
             <label for="site-color-area">Sección</label>
             <select id="site-color-area" data-color-area></select>
             <div class="site-color-fields"></div>
             <button class="site-color-link" type="button" data-reset-colors>Restablecer colores de esta sección</button>
-          </fieldset>
-          <fieldset class="site-color-settings" disabled>
-            <legend>Decoración por evento</legend>
+          </fieldset></details>
+          <details class="site-editor-group"><summary>Decoración por evento</summary><fieldset class="site-color-settings" disabled>
             <label for="site-event-theme">Evento</label>
             <select id="site-event-theme" data-event-theme></select>
             <button class="site-color-link" type="button" data-use-event-palette hidden>Aplicar paleta del evento</button>
@@ -64,12 +61,12 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
             </div>
             <label class="site-event-sound" hidden><input type="checkbox" data-event-sound> Sonido breve de bienvenida</label>
             <div class="site-event-images"></div>
-          </fieldset>
+          </fieldset></details>
         </section>
         <section class="site-admin-panel" data-admin-panel="photos" hidden>
           <h2>Fotos de la galería</h2>
           <p>Selecciona una foto para editarla. Los cambios se guardan directamente en la galería.</p>
-          <div class="site-admin-actions"><button type="button" class="button button-primary" data-new-photo>Subir fotos</button><button type="button" class="button button-outline" data-reload-photos>Recargar</button></div>
+          <div class="site-admin-actions"><button type="button" class="button button-primary" data-new-photo><span aria-hidden="true">+</span> Subir fotos</button><button type="button" class="button button-outline" data-reload-photos>Recargar</button></div>
           <p class="site-gallery-status" role="status"></p>
           <div class="site-photo-list" role="group" aria-label="Fotos publicadas"></div>
           <button type="button" class="button button-outline" data-more-photos hidden>Ver más fotos</button>
@@ -80,7 +77,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
             <label>Descripción<textarea name="caption" maxlength="180"></textarea></label>
             <label>Archivo de imagen<input name="files" type="file" accept="image/jpeg,image/png,image/webp"></label>
             <label class="site-photo-consent"><input type="checkbox" name="consent"> El colegio tiene autorización para publicar estas imágenes.</label>
-            <div class="site-admin-actions"><button class="button button-primary" type="submit">Guardar fotos</button><button class="button site-delete" type="button" data-delete-photo hidden>Eliminar foto</button></div>
+            <div class="site-admin-actions"><button class="button button-primary" type="submit">Guardar fotos</button><button class="button site-delete" type="button" data-delete-photo hidden><span aria-hidden="true">−</span> Eliminar foto</button></div>
           </form>
         </section>
         <section class="site-admin-panel" data-admin-panel="news" hidden>
@@ -97,7 +94,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
             <label>Categoría<select name="category" required></select></label>
             <label>Reemplazar portada<input name="cover" type="file" accept="image/jpeg,image/png,image/webp"></label>
             <label class="site-photo-consent"><input type="checkbox" name="consent"> Tengo autorización para publicar la imagen nueva.</label>
-            <div class="site-admin-actions"><button class="button button-primary" type="submit">Guardar noticia</button><button class="button site-delete" type="button" data-delete-news>Eliminar noticia</button></div>
+            <div class="site-admin-actions"><button class="button button-primary" type="submit">Guardar noticia</button><button class="button site-delete" type="button" data-delete-news><span aria-hidden="true">−</span> Eliminar noticia</button></div>
           </form>
           <h3>Propuestas y borradores</h3>
           <div class="site-admin-actions"><button type="button" class="button button-primary" data-open-editorial="review">Revisar propuestas</button><button type="button" class="button button-outline" data-open-editorial="manage">Mis propuestas</button></div>
@@ -120,7 +117,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
   dialog.showModal();
   const iframe = dialog.querySelector('iframe');
   const fieldsHost = dialog.querySelector('.site-edit-fields');
-  const picker = dialog.querySelector('.site-section-picker');
+  const picker = dialog.querySelector('.site-section-picker select');
   const publish = dialog.querySelector('[data-publish-site]');
   const message = dialog.querySelector('.site-edit-message');
   const appearance = dialog.querySelector('[data-admin-panel="appearance"]');
@@ -235,31 +232,40 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
 
   function buildFields() {
     const groups = new Map();
+    const subgroups = new Map();
     const activities = [];
     const selectGroup = (group) => {
       for (const [name, section] of groups) section.hidden = name !== group;
-      for (const button of picker.children) button.setAttribute('aria-pressed', String(button.dataset.section === group));
-      dialog.querySelector('.site-selected-section').textContent = sectionLabels[group] || group;
       send(sectionTargets[group]);
     };
+    function subgroup(section, title) {
+      const key = section.dataset.group + ':' + title;
+      if (!subgroups.has(key)) {
+        const details = document.createElement('details');
+        details.className = 'site-editor-group';
+        const summary = document.createElement('summary');
+        summary.textContent = title;
+        const body = document.createElement('div');
+        body.className = 'site-editor-group-body';
+        details.append(summary, body);
+        section.append(details);
+        subgroups.set(key, body);
+      }
+      return subgroups.get(key);
+    }
     for (const field of siteFields) {
       if (!groups.has(field.group)) {
         const section = document.createElement('div');
         section.dataset.group = field.group;
         fieldsHost.append(section);
         groups.set(field.group, section);
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.dataset.section = field.group;
-        button.textContent = sectionLabels[field.group] || field.group;
-        button.addEventListener('click', () => selectGroup(field.group));
-        picker.append(button);
+        picker.add(new Option(sectionLabels[field.group] || field.group, field.group));
       }
       const label = document.createElement('label');
       label.textContent = field.label;
       const value = draft[field.key] ?? defaults[field.key] ?? '';
       const input = document.createElement(field.kind === 'plain' || String(value).length > 65 ? 'textarea' : 'input');
-      if (['visibility', 'flag'].includes(field.kind)) { input.type = 'checkbox'; input.checked = value === true; }
+      if (['visibility', 'flag'].includes(field.kind)) { input.type = 'checkbox'; input.checked = value === true; label.className = 'site-field-toggle'; }
       else if (field.kind === 'image') { input.type = 'file'; input.accept = 'image/jpeg,image/png,image/webp'; }
       else {
         if (['email','tel','date'].includes(field.kind)) input.type = field.kind;
@@ -288,51 +294,60 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
       if (activityIndex !== undefined) {
         const index = Number(activityIndex);
         if (!activities[index]) {
-          const box = document.createElement('fieldset');
-          box.className = 'site-color-settings site-agenda-event';
-          const legend = document.createElement('legend');
-          legend.textContent = `Actividad ${index + 1}`;
-          box.append(legend);
-          groups.get(field.group).append(box);
+          const box = subgroup(groups.get(field.group), `Actividad ${index + 1}`);
+          box.parentElement.classList.add('site-agenda-event');
           activities[index] = box;
         }
         activities[index].append(label);
-      } else groups.get(field.group).append(label);
+      } else {
+        const section = groups.get(field.group);
+        const service = /^service\.(\d)\./.exec(field.key);
+        const topic = /^topic\.(\d)\./.exec(field.key);
+        const [family, fieldName] = field.key.split('.');
+        const title = service ? ['Matrículas', 'Certificados', 'PQRS', 'Calendario escolar'][Number(service[1])]
+          : topic ? `Tema ${Number(topic[1]) + 1}`
+            : family === 'hero' && ['link', 'linkDescription'].includes(fieldName) ? 'Accesos de portada'
+              : ({ filter: 'Filtros', footer: 'Pie de página', platform: 'WebColegios', nav: 'Enlaces de navegación' })[family];
+        (title ? subgroup(section, title) : section).append(label);
+      }
     }
     const add = document.createElement('button');
     add.type = 'button';
     add.className = 'button button-outline site-add-activity';
-    add.textContent = '+ Agregar actividad';
+    add.innerHTML = '<span aria-hidden="true">+</span> Agregar actividad';
     groups.get('Agenda escolar').append(add);
     for (const [index, box] of activities.entries()) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'site-color-link';
-      button.textContent = 'Quitar actividad';
+      button.innerHTML = '<span aria-hidden="true">−</span> Quitar actividad';
       button.addEventListener('click', () => {
         for (const field of ['title', 'date', 'details']) delete draft[`agenda.${index}.${field}`];
         for (const input of box.querySelectorAll('input, textarea')) input.value = '';
-        box.hidden = true;
+        box.parentElement.hidden = true;
         syncAgenda();
         if (!add.hidden) add.focus();
         markDirty();
       });
       box.append(button);
-      box.hidden = !['title', 'date', 'details'].some((field) => draft[`agenda.${index}.${field}`]);
+      box.parentElement.hidden = !['title', 'date', 'details'].some((field) => draft[`agenda.${index}.${field}`]);
     }
-    if (activities.every((box) => box.hidden)) activities[0].hidden = false;
     function syncAgenda() {
-      add.hidden = activities.filter((box) => !box.hidden).length >= agendaSlots;
+      add.hidden = activities.filter((box) => !box.parentElement.hidden).length >= agendaSlots;
     }
     add.addEventListener('click', () => {
-      const next = activities.find((box) => box.hidden);
+      const next = activities.find((box) => box.parentElement.hidden);
       if (!next) return;
-      next.hidden = false;
+      for (const box of activities) box.parentElement.open = box === next;
+      next.parentElement.hidden = false;
       next.querySelector('input, textarea').focus();
       syncAgenda();
     });
     syncAgenda();
-    selectGroup('Portada');
+    picker.disabled = false;
+    picker.value = 'Portada';
+    picker.onchange = () => selectGroup(picker.value);
+    selectGroup(picker.value);
   }
 
   loadSiteContent().then((data) => {
@@ -352,7 +367,10 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
     const invalid = fieldsHost.querySelector(':invalid');
     if (invalid) {
       dialog.querySelector('[data-admin-tab="content"]').click();
-      [...picker.children].find((button) => button.dataset.section === invalid.closest('[data-group]').dataset.group)?.click();
+      picker.value = invalid.closest('[data-group]').dataset.group;
+      picker.onchange();
+      const details = invalid.closest('details');
+      if (details) details.open = true;
       invalid.reportValidity();
       return;
     }

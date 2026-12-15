@@ -21,7 +21,11 @@ Deno.serve(async (request) => {
   const { data: { user }, error: authError } = await client.auth.getUser(token);
   if (authError || !user) return reply(401, 'Sesión no válida.');
   const { data: profile, error: profileError } = await client.from('editor_profiles').select('role,active').eq('id', user.id).maybeSingle();
-  if (profileError || !profile?.active || profile.role !== 'admin') return reply(403, 'Solo un administrador puede invitar.');
+  if (profileError) {
+    console.error('Error al consultar el perfil editorial', profileError.code);
+    return reply(500, 'No se pudo comprobar el perfil editorial. Intenta de nuevo.');
+  }
+  if (!profile?.active || profile.role !== 'admin') return reply(403, 'Solo un administrador activo puede invitar.');
 
   const body = await request.json().catch(() => null);
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
