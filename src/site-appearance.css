@@ -15,7 +15,6 @@
 [data-holiday] .visual-carousel,
 [data-holiday] .services-section,
 [data-holiday] .institution-section,
-[data-holiday] .agenda-section,
 [data-holiday] .student-section { background-color: color-mix(in srgb, var(--section-surface, var(--paper)) 73%, transparent); }
 .event-decoration { position: fixed; inset: 0; z-index: 20; pointer-events: none; overflow: clip; }
 .event-decoration img { position: absolute; top: var(--decoration-top); left: clamp(0px, calc(var(--decoration-left) - 20px), calc(100% - 38px)); width: var(--decoration-size); opacity: .47; filter: drop-shadow(0 3px 5px #14162425); }

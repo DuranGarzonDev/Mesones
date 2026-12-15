@@ -67,6 +67,19 @@ export const eventImageKey = (event, index) => `appearance.event.${event}.image.
 export const stockEventImage = (name) => `${import.meta.env.BASE_URL}assets/eventos/${name}.png`;
 export const currentEvent = (value) => typeof value === 'string' && Object.hasOwn(eventThemes, value) ? value : 'none';
 
+function luminance(hex) {
+  const rgb = [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16) / 255)
+    .map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+}
+
+function readableOn(background, foreground) {
+  const surface = luminance(background) + 0.05;
+  const text = luminance(foreground) + 0.05;
+  if (Math.max(surface, text) / Math.min(surface, text) >= 4.5) return foreground;
+  return 1.05 / surface >= surface / 0.05 ? '#ffffff' : '#000000';
+}
+
 export function applySiteAppearance(values, isAllowedImage, preview) {
   for (const [area, { target, colors }] of Object.entries(colorAreas)) {
     const section = document.querySelector(target);
@@ -75,6 +88,14 @@ export function applySiteAppearance(values, isAllowedImage, preview) {
       const value = values[colorKey(area, property)];
       if (isHexColor(value)) section.style.setProperty(property, value);
       else section.style.removeProperty(property);
+    }
+    if (area === 'agenda') {
+      const background = values[colorKey(area, '--section-surface')] ?? colors['--section-surface'][1];
+      for (const [property, inherited] of [['--agenda-heading', '--forest-900'], ['--agenda-copy', '--ink']]) {
+        const requested = values[colorKey(area, property)] ?? values[colorKey(area, inherited)] ?? values[colorKey('general', inherited)];
+        const foreground = isHexColor(requested) ? requested : colors[property][1];
+        if (isHexColor(background)) section.style.setProperty(property, readableOn(background, foreground));
+      }
     }
   }
 
