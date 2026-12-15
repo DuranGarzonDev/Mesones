@@ -1,0 +1,25 @@
+.site-edit-pencil { position: fixed; z-index: 40; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); border: 0; border-radius: 50%; width: 54px; height: 54px; color: white; background: var(--forest-700); box-shadow: var(--shadow); }
+.site-edit-pencil span { font-size: 1.6rem; }
+.site-news-hidden #featureCarousel, .site-news-hidden #editionSpotlight { display: none; }
+.site-editor { position: fixed; inset: 0; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; padding: 0; color: var(--ink); background: var(--cream); }
+.site-editor[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.site-editor > header { display: flex; align-items: center; gap: .6rem; padding: .75rem 1rem; background: var(--forest-950); color: white; }
+.site-editor > header strong { margin-right: auto; }
+.site-editor > header button { min-height: 42px; border: 1px solid var(--line); border-radius: .35rem; color: white; background: transparent; cursor: pointer; }
+.site-editor [data-preview-toggle] { display: none; }
+.site-edit-split { display: grid; grid-template-columns: minmax(255px, 30%) minmax(0, 1fr); min-height: 0; }
+.site-edit-split aside { overflow: auto; min-width: 0; padding: 1rem; border-right: 1px solid var(--line); background: white; }
+.site-edit-split iframe { display: block; width: 100%; height: 100%; border: 0; background: white; }
+.site-edit-fields details { border-bottom: 1px solid var(--line); }
+.site-edit-fields summary { padding: .75rem 0; font-weight: 750; cursor: pointer; }
+.site-edit-fields label, .site-invite label { display: grid; gap: .3rem; margin-block: .6rem; font-size: .88rem; }
+.site-edit-fields input, .site-edit-fields textarea, .site-invite input { min-width: 0; width: 100%; padding: .45rem; border: 1px solid var(--line); border-radius: .35rem; }
+.site-edit-fields input[type="checkbox"] { width: auto; justify-self: start; }
+.site-invite { border-top: 1px solid var(--line); margin-top: 1.5rem; }
+.site-edit-message, .site-invite p { overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .site-editor [data-preview-toggle] { display: block; }
+  .site-edit-split { grid-template-columns: minmax(0, 1fr); }
+  .site-editor:not(.show-preview) iframe, .site-editor.show-preview aside { display: none; }
+  .site-edit-fields input, .site-edit-fields textarea, .site-invite input { font-size: 1rem; }
+}

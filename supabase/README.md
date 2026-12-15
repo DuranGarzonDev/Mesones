@@ -31,6 +31,10 @@ Las noticias programadas guardan la fecha de salida en `published_at`. La polít
 
 ## Autorizar otro editor
 
+En producción, una cuenta `admin` puede enviar invitaciones desde **Editar sitio → Invitar a un proponente**. La función `invite-proposer` comprueba la sesión y el perfil activo en Supabase y asigna siempre `editor`. Para una reconstrucción del proyecto, despliega también la función incluida en `functions/invite-proposer`. La alternativa manual sigue disponible a continuación.
+
+El lápiz **Editar sitio** abre un panel dividido. El título, el escudo, la portada y los bloques institucionales se guardan en `site_content` al pulsar **Publicar cambios**. Las imágenes del sitio son públicas y se almacenan en `site-images`. Las noticias y fotos individuales se gestionan en sus flujos editoriales.
+
 1. Abre **Authentication → Users → Add user → Send invitation** e introduce el correo de la persona.
 2. La persona debe abrir el mensaje de Supabase y establecer su contraseña.
 3. Después de enviar la invitación, abre **SQL Editor** y ejecuta:

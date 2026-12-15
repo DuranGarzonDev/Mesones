@@ -8,6 +8,8 @@ import { editGalleryPhoto, listEventPhotos, uploadEventPhotos } from './services
 import { schoolTopics, schoolValues } from './school-life.js';
 import { launchCredits } from './launch-edition.js';
 import { animateArticleCover, bindHeroDepth, bindHorizontalSwipe } from './visual-experiment.js';
+import { applyTopicContent, captureSiteDefaults, loadSiteContent, setSiteContent } from './site-content.js';
+import { openSiteEditor } from './site-editor.js';
 
 const icons = { ArrowRight, BookOpen, CalendarDays, Check, ChevronDown, CircleUserRound, FileText, GraduationCap, HeartHandshake, Image, Landmark, LogIn, LogOut, Mail, MapPin, Menu, Newspaper, Phone, Quote, Send, ShieldCheck, Sparkles, Sprout, Upload, Users, X };
 let articles = [];
@@ -29,6 +31,7 @@ let galleryBusy = false;
 let activePhoto = 0;
 let activeAlbum = [];
 let featureIndex = 0;
+const previewMode = window.parent !== window && new URLSearchParams(location.search).has('vista-edicion');
 const initialAuthType = new URLSearchParams(window.location.hash.slice(1)).get('type')
   || new URLSearchParams(window.location.search).get('type');
 let passwordSetupRequired = initialAuthType === 'invite' || initialAuthType === 'recovery';
@@ -193,6 +196,7 @@ document.querySelector('#app').innerHTML = `
   <dialog class="modal article-modal" id="articleModal"><button class="modal-close" data-close="articleModal" aria-label="Cerrar">${icon('x')}</button><div id="articleDetail"></div></dialog>
   <dialog class="modal editor-modal" id="editorModal"><button class="modal-close" data-close="editorModal" aria-label="Cerrar">${icon('x')}</button><div id="editorContent"></div></dialog>
   <dialog class="modal photo-modal" id="photoModal" aria-labelledby="photoTitle"><button class="modal-close" data-close="photoModal" aria-label="Cerrar foto">${icon('x')}</button><div id="photoDetail"></div><div class="photo-controls"><button class="button button-outline" type="button" data-photo-step="-1">Anterior</button><span id="photoPosition" role="status"></span><button class="button button-outline" type="button" data-photo-step="1">Siguiente</button></div></dialog>
+  <button class="icon-button site-edit-pencil" id="siteEditButton" type="button" aria-label="Editar sitio" title="Editar sitio" hidden><span aria-hidden="true">✎</span></button>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 `;
 
@@ -203,6 +207,26 @@ filmstrip.setAttribute('aria-label', 'Fotos del álbum');
 filmstrip.hidden = true;
 document.querySelector('#photoModal').append(filmstrip);
 renderSchoolTopic(0);
+const siteDefaults = captureSiteDefaults();
+schoolTopics.forEach(([, , title, description, , action], index) => {
+  Object.assign(siteDefaults, { [`topic.${index}.title`]: title, [`topic.${index}.description`]: description, [`topic.${index}.action`]: action });
+});
+if (previewMode) {
+  document.querySelector('.editor-nav').hidden = true;
+  window.addEventListener('message', (event) => {
+    if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'mesones:preview') return;
+    const { values, section, topic } = event.data;
+    setSiteContent(values, true);
+    if (Number.isInteger(topic) && schoolTopics[topic]) {
+      document.querySelectorAll('[data-topic]').forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.topic) === topic)));
+      renderSchoolTopic(topic);
+    }
+    if (section) document.querySelector(section)?.scrollIntoView({ behavior: 'instant' });
+  });
+  window.parent.postMessage({ type: 'mesones:preview-ready' }, location.origin);
+} else {
+  void loadSiteContent().then((data) => { if (data) setSiteContent(data.content); }).catch(() => {});
+}
 createIcons({ icons });
 bindHeroDepth(document.querySelector('.hero-photo'));
 
@@ -241,6 +265,7 @@ function closeProfileMenu() {
 
 function renderAuthNavigation() {
   const authenticated = Boolean(currentEditor && !passwordSetupRequired);
+  document.querySelector('#siteEditButton').hidden = previewMode || !authenticated || currentEditor.profile.role !== 'admin';
   document.querySelector('#editorButton').hidden = authenticated;
   document.querySelector('#profileControls').hidden = !authenticated;
   document.querySelector('#reviewMenuItem').hidden = !authenticated || currentEditor.profile.role !== 'admin';
@@ -397,7 +422,8 @@ function openArticle(id, trigger) {
 function renderSchoolTopic(index) {
   const [, , title, description, destination, action] = schoolTopics[index];
   document.querySelector('#schoolTopic').innerHTML = `
-    <h3>${title}</h3><p>${description}</p><a href="${destination}">${action} →</a>`;
+    <h3 data-topic-field="topic.${index}.title">${title}</h3><p data-topic-field="topic.${index}.description">${description}</p><a href="${destination}" data-topic-field="topic.${index}.action">${action} →</a>`;
+  applyTopicContent();
 }
 
 function renderArticleForm(article = null) {
@@ -550,6 +576,7 @@ function showGalleryPhoto(index) {
 
 document.addEventListener('click', async (event) => {
   const target = event.target;
+  if (target.closest('#siteEditButton') && !previewMode && !passwordSetupRequired) openSiteEditor(currentEditor, siteDefaults);
   const topic = target.closest('[data-topic]');
   if (topic) {
     document.querySelectorAll('[data-topic]').forEach((button) => button.setAttribute('aria-pressed', String(button === topic)));
@@ -835,7 +862,7 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'ArrowRight') showGalleryPhoto(activePhoto + 1);
 });
 
-if (supabase) {
+if (supabase && !previewMode) {
   supabase.auth.onAuthStateChange((event) => {
     if (event === 'PASSWORD_RECOVERY') passwordSetupRequired = true;
     if (!['INITIAL_SESSION', 'SIGNED_IN', 'SIGNED_OUT', 'PASSWORD_RECOVERY'].includes(event)) return;
