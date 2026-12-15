@@ -33,7 +33,9 @@ export const colorAreas = {
     '--school-panel': ['Tarjeta de temas', '#171f46'], '--gold': ['Acentos', '#ddfa6a'],
   } },
   agenda: { label: 'Agenda escolar', target: '#agenda', colors: {
-    '--section-surface': ['Fondo', '#edf3f1'], '--forest-900': ['Títulos', '#171f46'], '--forest-700': ['Fechas', '#263fc5'],
+    '--section-surface': ['Fondo', '#edf3f1'], '--agenda-heading': ['Título de la sección', '#171f46'],
+    '--agenda-copy': ['Introducción y mensaje de agenda vacía', '#181d33'],
+    '--forest-900': ['Títulos de las tarjetas', '#171f46'], '--forest-700': ['Fechas', '#263fc5'],
   } },
   student: { label: 'Rincón estudiantil', target: '#rincon-estudiantil', colors: {
     '--section-surface': ['Fondo', '#f8f2e6'], '--forest-900': ['Títulos', '#171f46'],
