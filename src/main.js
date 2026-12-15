@@ -215,8 +215,9 @@ if (previewMode) {
   document.querySelector('.editor-nav').hidden = true;
   window.addEventListener('message', (event) => {
     if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'mesones:preview') return;
-    const { values, section, topic } = event.data;
+    const { values, section, topic, refreshPhotos } = event.data;
     setSiteContent(values, true);
+    if (refreshPhotos) void refreshGallery();
     if (Number.isInteger(topic) && schoolTopics[topic]) {
       document.querySelectorAll('[data-topic]').forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.topic) === topic)));
       renderSchoolTopic(topic);
@@ -576,7 +577,13 @@ function showGalleryPhoto(index) {
 
 document.addEventListener('click', async (event) => {
   const target = event.target;
-  if (target.closest('#siteEditButton') && !previewMode && !passwordSetupRequired) openSiteEditor(currentEditor, siteDefaults);
+  if (target.closest('#siteEditButton') && !previewMode && !passwordSetupRequired) {
+    openSiteEditor(currentEditor, siteDefaults, {
+      onGallerySaved: () => void refreshGallery(),
+      onEditorial: (view) => void openEditor(view),
+      onContentSaved: setSiteContent,
+    });
+  }
   const topic = target.closest('[data-topic]');
   if (topic) {
     document.querySelectorAll('[data-topic]').forEach((button) => button.setAttribute('aria-pressed', String(button === topic)));

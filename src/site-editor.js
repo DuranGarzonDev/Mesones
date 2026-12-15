@@ -1,6 +1,7 @@
 import './site-editor.css';
 import { supabase } from './lib/supabase.js';
 import { loadSiteContent, publishSiteContent, siteFields } from './site-content.js';
+import { bindGalleryManager } from './site-editor-gallery.js';
 
 const sectionTargets = {
   Portada: '#inicio', Noticias: '#noticias', Galería: '#galeria',
@@ -8,25 +9,67 @@ const sectionTargets = {
   'Contacto y pie': '.footer',
 };
 
-export function openSiteEditor(editor, defaults) {
+export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, onContentSaved }) {
   if (!editor?.profile.active || editor.profile.role !== 'admin') return;
   const dialog = document.createElement('dialog');
   dialog.className = 'site-editor';
   dialog.setAttribute('aria-label', 'Editor visual del sitio');
   dialog.innerHTML = `
-    <header><strong>Editor visual</strong><button type="button" data-preview-toggle aria-pressed="false">Vista previa</button><button type="button" data-close-site>Cerrar</button></header>
+    <header><div class="site-admin-brand"><span aria-hidden="true">✎</span><div><strong>Administración de Mesones</strong><small>Editor del sitio</small></div></div><button type="button" data-preview-toggle aria-pressed="false">Vista previa</button><button type="button" data-close-site>Volver al sitio</button></header>
     <div class="site-edit-split">
-      <aside><div class="site-edit-fields"></div>
-        <p class="site-edit-message" role="status">Cargando configuración…</p>
-        <button type="button" class="button button-primary" data-publish-site disabled>Publicar cambios</button>
-        <form class="site-invite"><h3>Invitar a un proponente</h3><label>Nombre<input name="name" required minlength="2" maxlength="80"></label><label>Correo<input type="email" name="email" required maxlength="254"></label><button class="button button-outline">Enviar invitación</button><p role="status"></p></form>
+      <aside>
+        <nav class="site-admin-nav" aria-label="Herramientas de administración">
+          <button type="button" data-admin-tab="content" aria-pressed="true">Contenido</button>
+          <button type="button" data-admin-tab="photos" aria-pressed="false">Fotos</button>
+          <button type="button" data-admin-tab="news" aria-pressed="false">Noticias</button>
+          <button type="button" data-admin-tab="people" aria-pressed="false">Invitaciones</button>
+        </nav>
+        <section class="site-admin-panel" data-admin-panel="content">
+          <h2>Contenido del sitio</h2>
+          <p>Edita textos, imágenes y la visibilidad de las secciones existentes. La estructura se gestiona en el código.</p>
+          <label class="site-section-picker">Sección<select aria-label="Sección"></select></label>
+          <div class="site-edit-fields"></div>
+          <div class="site-publish-bar">
+            <p class="site-edit-message" role="status">Cargando configuración…</p>
+            <button type="button" class="button button-primary" data-publish-site disabled>Publicar cambios</button>
+          </div>
+        </section>
+        <section class="site-admin-panel" data-admin-panel="photos" hidden>
+          <h2>Fotos de la galería</h2>
+          <p>Selecciona una foto para editarla. Los cambios se guardan directamente en la galería.</p>
+          <div class="site-admin-actions"><button type="button" class="button button-primary" data-new-photo>Subir fotos</button><button type="button" class="button button-outline" data-reload-photos>Recargar</button></div>
+          <p class="site-gallery-status" role="status"></p>
+          <div class="site-photo-list" role="group" aria-label="Fotos publicadas"></div>
+          <button type="button" class="button button-outline" data-more-photos hidden>Ver más fotos</button>
+          <form class="site-photo-form" hidden>
+            <h3 tabindex="-1">Editar foto</h3><img alt="Vista previa de la foto" hidden>
+            <label>Título o evento<input name="eventName" required minlength="2" maxlength="90"></label>
+            <label>Fecha<input type="date" name="eventDate"></label>
+            <label>Descripción<textarea name="caption" maxlength="180"></textarea></label>
+            <label>Archivo de imagen<input name="files" type="file" accept="image/jpeg,image/png,image/webp"></label>
+            <label class="site-photo-consent"><input type="checkbox" name="consent"> El colegio tiene autorización para publicar estas imágenes.</label>
+            <button class="button button-primary" type="submit">Guardar fotos</button>
+          </form>
+        </section>
+        <section class="site-admin-panel" data-admin-panel="news" hidden>
+          <h2>Noticias y propuestas</h2><p>Las noticias se gestionan mediante el flujo editorial. Puedes revisar propuestas o continuar con tus borradores.</p>
+          <div class="site-admin-actions"><button type="button" class="button button-primary" data-open-editorial="review">Revisar propuestas</button><button type="button" class="button button-outline" data-open-editorial="manage">Mis propuestas</button></div>
+        </section>
+        <section class="site-admin-panel" data-admin-panel="people" hidden>
+          <h2>Invitaciones</h2><p>La persona invitada puede proponer noticias para revisión.</p>
+          <form class="site-invite"><label>Nombre<input name="name" required minlength="2" maxlength="80"></label><label>Correo<input type="email" name="email" required maxlength="254"></label><button class="button button-primary">Enviar invitación</button><p role="status"></p></form>
+        </section>
       </aside>
-      <iframe title="Vista previa en vivo de Mesones" src="${window.location.pathname}?vista-edicion=1"></iframe>
+      <section class="site-preview-pane" aria-label="Previsualización">
+        <div class="site-preview-bar"><strong>Vista previa del sitio</strong><span>Mesones · Web pública</span></div>
+        <iframe title="Vista previa en vivo de Mesones" src="${window.location.pathname}?vista-edicion=1"></iframe>
+      </section>
     </div>`;
   document.body.append(dialog);
   dialog.showModal();
   const iframe = dialog.querySelector('iframe');
   const fieldsHost = dialog.querySelector('.site-edit-fields');
+  const picker = dialog.querySelector('.site-section-picker select');
   const publish = dialog.querySelector('[data-publish-site]');
   const message = dialog.querySelector('.site-edit-message');
   const files = new Map();
@@ -35,8 +78,11 @@ export function openSiteEditor(editor, defaults) {
   let draft = {};
   let dirty = false;
   let busy = false;
-  const send = (section, topic) => iframe.contentWindow?.postMessage({
-    type: 'mesones:preview', values: { ...draft, ...Object.fromEntries(urls) }, section, topic,
+  let galleryLoaded = false;
+  let galleryChanged = false;
+  let editorialView;
+  const send = (section, topic, refreshPhotos = false) => iframe.contentWindow?.postMessage({
+    type: 'mesones:preview', values: { ...draft, ...Object.fromEntries(urls) }, section, topic, refreshPhotos,
   }, location.origin);
   const onReady = (event) => {
     if (event.origin === location.origin && event.source === iframe.contentWindow && event.data?.type === 'mesones:preview-ready') send();
@@ -44,18 +90,26 @@ export function openSiteEditor(editor, defaults) {
   window.addEventListener('message', onReady);
   iframe.addEventListener('load', () => send());
 
+  const gallery = bindGalleryManager(dialog.querySelector('[data-admin-panel="photos"]'), editor, () => {
+    galleryChanged = true;
+    send('#galeria', undefined, true);
+    onGallerySaved();
+  });
   function attemptClose(event) {
     event?.preventDefault();
-    if (busy || (dirty && !window.confirm('¿Salir y descartar los cambios sin publicar?'))) return;
+    if (busy || gallery.isBusy() || dialog.querySelector('.site-invite button').disabled) return false;
+    if ((dirty || gallery.hasPending()) && !window.confirm('¿Salir y descartar los cambios sin guardar?')) return false;
     dialog.close();
+    return true;
   }
   dialog.addEventListener('cancel', attemptClose);
   dialog.querySelector('[data-close-site]').addEventListener('click', () => attemptClose());
   dialog.addEventListener('close', () => {
     window.removeEventListener('message', onReady);
+    gallery.dispose();
     for (const url of urls.values()) URL.revokeObjectURL(url);
     dialog.remove();
-    if (saved?.published) location.reload();
+    if (editorialView) onEditorial(editorialView);
   }, { once: true });
   const toggle = dialog.querySelector('[data-preview-toggle]');
   toggle.addEventListener('click', () => {
@@ -63,18 +117,32 @@ export function openSiteEditor(editor, defaults) {
     toggle.setAttribute('aria-pressed', String(show));
     toggle.textContent = show ? 'Editar' : 'Vista previa';
   });
+  for (const button of dialog.querySelectorAll('[data-admin-tab]')) {
+    button.addEventListener('click', () => {
+      const tab = button.dataset.adminTab;
+      for (const item of dialog.querySelectorAll('[data-admin-tab]')) item.setAttribute('aria-pressed', String(item === button));
+      for (const panel of dialog.querySelectorAll('[data-admin-panel]')) panel.hidden = panel.dataset.adminPanel !== tab;
+      if (tab === 'photos') {
+        send('#galeria', undefined, galleryChanged);
+        if (!galleryLoaded) { galleryLoaded = true; void gallery.load(); }
+      }
+    });
+  }
+  for (const button of dialog.querySelectorAll('[data-open-editorial]')) {
+    button.addEventListener('click', () => {
+      if (attemptClose()) editorialView = button.dataset.openEditorial;
+    });
+  }
 
   function buildFields() {
     const groups = new Map();
     for (const field of siteFields) {
       if (!groups.has(field.group)) {
-        const details = document.createElement('details');
-        const summary = document.createElement('summary');
-        summary.textContent = field.group;
-        details.append(summary);
-        details.addEventListener('toggle', () => { if (details.open) send(sectionTargets[field.group]); });
-        fieldsHost.append(details);
-        groups.set(field.group, details);
+        const section = document.createElement('div');
+        section.dataset.group = field.group;
+        fieldsHost.append(section);
+        groups.set(field.group, section);
+        picker.add(new Option(field.group, field.group));
       }
       const label = document.createElement('label');
       label.textContent = field.label;
@@ -118,7 +186,13 @@ export function openSiteEditor(editor, defaults) {
       label.append(input);
       groups.get(field.group).append(label);
     }
-    groups.get('Portada').open = true;
+    const selectGroup = () => {
+      for (const [name, section] of groups) section.hidden = name !== picker.value;
+      send(sectionTargets[picker.value]);
+    };
+    picker.value = 'Portada';
+    picker.addEventListener('change', selectGroup);
+    selectGroup();
   }
 
   loadSiteContent().then((data) => {
@@ -135,7 +209,8 @@ export function openSiteEditor(editor, defaults) {
     if (busy || !saved || !dirty) return;
     const invalid = fieldsHost.querySelector(':invalid');
     if (invalid) {
-      invalid.closest('details').open = true;
+      picker.value = invalid.closest('[data-group]').dataset.group;
+      picker.dispatchEvent(new Event('change'));
       invalid.reportValidity();
       return;
     }
@@ -144,12 +219,13 @@ export function openSiteEditor(editor, defaults) {
     fieldsHost.inert = true;
     message.textContent = 'Publicando…';
     try {
-      saved = { ...await publishSiteContent(draft, saved.updated_at, files, editor), published: true };
+      saved = await publishSiteContent(draft, saved.updated_at, files, editor);
       draft = { ...saved.content };
       dirty = false;
       files.clear();
       for (const url of urls.values()) URL.revokeObjectURL(url);
       urls.clear();
+      onContentSaved(saved.content);
       send();
       message.textContent = 'Cambios publicados.';
     } catch {
