@@ -4,6 +4,7 @@ import { loadSiteContent, publishSiteContent, siteFields } from './site-content.
 import { bindGalleryManager } from './site-editor-gallery.js';
 import { bindPublishedManager } from './site-editor-news.js';
 import { bindAppearanceEditor } from './site-editor-appearance.js';
+import { agendaSlots } from './school-agenda.js';
 
 const sectionTargets = {
   Portada: '#inicio', Noticias: '#noticias', Galería: '#galeria',
@@ -56,7 +57,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
             <select id="site-event-theme" data-event-theme></select>
             <button class="site-color-link" type="button" data-use-event-palette hidden>Aplicar paleta del evento</button>
             <div class="site-christmas-settings" hidden>
-              <label>Saludo navideño<input type="text" data-christmas-title maxlength="90"></label>
+              <label>Saludo de la festividad<input type="text" data-christmas-title maxlength="90"></label>
               <label>Mensaje para las familias<textarea data-christmas-message maxlength="180" rows="3"></textarea></label>
               <label>Imagen completa del banner<input type="file" data-christmas-banner accept="image/jpeg,image/png,image/webp"></label>
               <button class="site-color-link" type="button" data-reset-christmas-banner>Usar imagen original</button>
@@ -234,6 +235,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
 
   function buildFields() {
     const groups = new Map();
+    const activities = [];
     const selectGroup = (group) => {
       for (const [name, section] of groups) section.hidden = name !== group;
       for (const button of picker.children) button.setAttribute('aria-pressed', String(button.dataset.section === group));
@@ -282,8 +284,54 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
         }
       });
       label.append(input);
-      groups.get(field.group).append(label);
+      const activityIndex = /^agenda\.(\d)\./.exec(field.key)?.[1];
+      if (activityIndex !== undefined) {
+        const index = Number(activityIndex);
+        if (!activities[index]) {
+          const box = document.createElement('fieldset');
+          box.className = 'site-color-settings site-agenda-event';
+          const legend = document.createElement('legend');
+          legend.textContent = `Actividad ${index + 1}`;
+          box.append(legend);
+          groups.get(field.group).append(box);
+          activities[index] = box;
+        }
+        activities[index].append(label);
+      } else groups.get(field.group).append(label);
     }
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'button button-outline site-add-activity';
+    add.textContent = '+ Agregar actividad';
+    groups.get('Agenda escolar').append(add);
+    for (const [index, box] of activities.entries()) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'site-color-link';
+      button.textContent = 'Quitar actividad';
+      button.addEventListener('click', () => {
+        for (const field of ['title', 'date', 'details']) delete draft[`agenda.${index}.${field}`];
+        for (const input of box.querySelectorAll('input, textarea')) input.value = '';
+        box.hidden = true;
+        syncAgenda();
+        if (!add.hidden) add.focus();
+        markDirty();
+      });
+      box.append(button);
+      box.hidden = !['title', 'date', 'details'].some((field) => draft[`agenda.${index}.${field}`]);
+    }
+    if (activities.every((box) => box.hidden)) activities[0].hidden = false;
+    function syncAgenda() {
+      add.hidden = activities.filter((box) => !box.hidden).length >= agendaSlots;
+    }
+    add.addEventListener('click', () => {
+      const next = activities.find((box) => box.hidden);
+      if (!next) return;
+      next.hidden = false;
+      next.querySelector('input, textarea').focus();
+      syncAgenda();
+    });
+    syncAgenda();
     selectGroup('Portada');
   }
 

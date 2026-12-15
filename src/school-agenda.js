@@ -2,6 +2,45 @@ export const agendaSlots = 6;
 const localDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' });
 const eventDate = new Intl.DateTimeFormat('es-CO', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+const monthLabel = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+let upcoming = [];
+let displayedMonth;
+let selectedDate;
+
+function renderCalendar() {
+  const calendar = document.querySelector('.agenda-calendar');
+  const month = new Date(displayedMonth + '-01T12:00Z');
+  const leading = (month.getUTCDay() + 6) % 7;
+  const total = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0)).getUTCDate();
+  const eventDays = new Set(upcoming.map(({ date }) => date));
+  calendar.querySelector('h3').textContent = monthLabel.format(month);
+  const days = calendar.querySelector('.agenda-days');
+  const cells = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((label) => {
+    const cell = document.createElement('span');
+    cell.className = 'agenda-weekday';
+    cell.textContent = label;
+    return cell;
+  });
+  for (let i = 0; i < leading; i++) cells.push(document.createElement('span'));
+  for (let day = 1; day <= total; day++) {
+    const date = `${displayedMonth}-${String(day).padStart(2, '0')}`;
+    const event = eventDays.has(date);
+    const cell = document.createElement(event ? 'button' : 'span');
+    cell.textContent = day;
+    if (event) {
+      cell.type = 'button';
+      cell.setAttribute('aria-label', `Ver actividades del ${eventDate.format(new Date(date))}`);
+      cell.setAttribute('aria-pressed', String(date === selectedDate));
+      cell.addEventListener('click', () => {
+        selectedDate = selectedDate === date ? undefined : date;
+        for (const button of days.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button === cell && Boolean(selectedDate)));
+        renderAgendaList();
+      });
+    }
+    cells.push(cell);
+  }
+  days.replaceChildren(...cells);
+}
 
 export function applySchoolAgenda(values) {
   const today = localDay.format(new Date());
@@ -12,7 +51,8 @@ export function applySchoolAgenda(values) {
   notice.querySelector('span').textContent = message;
   document.querySelectorAll('a[href="#aviso-urgente"]').forEach((link) => { link.hidden = notice.hidden; });
 
-  const upcoming = [];
+  const wasEmpty = upcoming.length === 0;
+  upcoming = [];
   for (let i = 0; i < agendaSlots; i++) {
     const prefix = `agenda.${i}.`;
     const date = values[prefix + 'date'];
@@ -21,8 +61,32 @@ export function applySchoolAgenda(values) {
     upcoming.push({ date, title, details: values[prefix + 'details'] });
   }
   upcoming.sort((a, b) => a.date.localeCompare(b.date));
+  if (!displayedMonth || (wasEmpty && upcoming.length)) displayedMonth = (upcoming[0]?.date ?? today).slice(0, 7);
+  if (!upcoming.some(({ date }) => date === selectedDate)) selectedDate = undefined;
+  const calendar = document.querySelector('.agenda-calendar');
+  for (const button of calendar.querySelectorAll('[data-agenda-month]')) {
+    button.onclick = () => {
+      const month = new Date(displayedMonth + '-01T12:00Z');
+      month.setUTCMonth(month.getUTCMonth() + Number(button.dataset.agendaMonth));
+      displayedMonth = month.toISOString().slice(0, 7);
+      renderCalendar();
+    };
+  }
+  document.querySelector('[data-agenda-all]').onclick = () => {
+    selectedDate = undefined;
+    renderCalendar();
+    renderAgendaList();
+    document.querySelector('.agenda-results').focus();
+  };
+  renderCalendar();
+  renderAgendaList();
+}
+
+function renderAgendaList() {
+  const shown = selectedDate ? upcoming.filter(({ date }) => date === selectedDate) : upcoming;
+  document.querySelector('[data-agenda-all]').hidden = !selectedDate;
   const list = document.querySelector('.agenda-list');
-  list.replaceChildren(...upcoming.map(({ date, title, details }) => {
+  list.replaceChildren(...shown.map(({ date, title, details }) => {
     const item = document.createElement('li');
     const time = document.createElement('time');
     time.dateTime = date;
@@ -37,5 +101,5 @@ export function applySchoolAgenda(values) {
     }
     return item;
   }));
-  document.querySelector('.agenda-empty').hidden = upcoming.length > 0;
+  document.querySelector('.agenda-empty').hidden = shown.length > 0;
 }

@@ -1,5 +1,5 @@
 import { colorAreas, colorKey, currentEvent, eventImageKey, eventThemes, isHexColor, stockEventImage } from './site-appearance.js';
-import { christmasDefaults } from './christmas.js';
+import { bannerDefaults, bannerKey } from './christmas.js';
 
 export function bindAppearanceEditor(panel, getDraft, getPreviewUrl, change, changeImage, previewSection) {
   const areas = panel.querySelector('[data-color-area]');
@@ -11,17 +11,17 @@ export function bindAppearanceEditor(panel, getDraft, getPreviewUrl, change, cha
   const christmasInputs = Object.fromEntries(['title', 'message'].map((name) => [name, christmas.querySelector(`[data-christmas-${name}]`)]));
   const christmasBanner = christmas.querySelector('[data-christmas-banner]');
   const sound = panel.querySelector('[data-event-sound]');
-  christmasBanner.addEventListener('change', () => changeImage('appearance.christmas.banner', christmasBanner));
+  christmasBanner.addEventListener('change', () => changeImage(bannerKey(events.value, 'banner'), christmasBanner));
   christmas.querySelector('[data-reset-christmas-banner]').addEventListener('click', () => {
     christmasBanner.value = '';
-    changeImage('appearance.christmas.banner');
+    changeImage(bannerKey(events.value, 'banner'));
   });
   sound.addEventListener('input', () => change({ 'appearance.event.sound': sound.checked }));
   areas.replaceChildren(...Object.entries(colorAreas).map(([key, { label }]) => new Option(label, key)));
   events.replaceChildren(...Object.entries(eventThemes).map(([key, { label }]) => new Option(label, key)));
   for (const [name, input] of Object.entries(christmasInputs)) {
     input.addEventListener('input', () => {
-      change({ [`appearance.christmas.${name}`]: input.value });
+      change({ [bannerKey(events.value, name)]: input.value });
     });
   }
 
@@ -56,11 +56,11 @@ export function bindAppearanceEditor(panel, getDraft, getPreviewUrl, change, cha
     usePalette.hidden = !palette;
     sound.closest('label').hidden = event === 'none';
     sound.checked = getDraft()['appearance.event.sound'] !== false;
-    christmas.hidden = event !== 'christmas';
+    christmas.hidden = !Object.hasOwn(bannerDefaults, event);
     if (!christmas.hidden) {
       for (const [name, input] of Object.entries(christmasInputs)) {
-        const value = getDraft()[`appearance.christmas.${name}`];
-        input.value = value ?? christmasDefaults[name];
+        const value = getDraft()[bannerKey(event, name)];
+        input.value = value ?? bannerDefaults[event][name];
       }
     }
     decorations.replaceChildren(...images.map((name, index) => {
@@ -95,6 +95,7 @@ export function bindAppearanceEditor(panel, getDraft, getPreviewUrl, change, cha
     previewSection(colorAreas[areas.value].target);
   });
   events.addEventListener('change', () => {
+    christmasBanner.value = '';
     change({ 'appearance.event': events.value });
     renderEvent();
   });

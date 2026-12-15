@@ -1,5 +1,5 @@
 import './site-appearance.css';
-import { applyChristmas } from './christmas.js';
+import { applyHolidayBanner } from './christmas.js';
 import { applyHolidaySound } from './holiday-sound.js';
 
 export const colorAreas = {
@@ -53,14 +53,11 @@ export const colorAreas = {
 export const eventThemes = {
   none: { label: 'Sin decoración' },
   halloween: { label: 'Halloween', images: ['calabaza', 'fantasma-noto'], palette: ['#fff8ef', '#352439', '#2d173b', '#853a15', '#ffad51'] },
-  christmas: { label: 'Navidad', palette: ['#f8fbf7', '#18372c', '#173728', '#8a2439', '#f5cb68'] },
+  christmas: { label: 'Navidad', images: ['arbol', 'regalo'], palette: ['#f8fbf7', '#18372c', '#173728', '#8a2439', '#f5cb68'] },
   newyear: { label: 'Año Nuevo', images: ['fuegos', 'celebracion-noto'], palette: ['#fffbee', '#24263d', '#211c47', '#514398', '#ffd369'] },
 };
 
-const decorationPositions = [
-  { edge: 'left', top: '26%', delay: '-2s' }, { edge: 'right', top: '38%', delay: '-5s' },
-  { edge: 'left', top: '63%', delay: '-6s' }, { edge: 'right', top: '76%', delay: '-1s' },
-];
+const randomBetween = (low, high) => low + Math.random() * (high - low);
 
 export const isHexColor = (value) => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);
 export const colorKey = (area, property) => `appearance.color.${area}.${property.slice(2)}`;
@@ -84,10 +81,13 @@ export function applySiteAppearance(values, isAllowedImage, preview) {
     const custom = values[eventImageKey(event, index)];
     return isAllowedImage(custom) ? custom : stockEventImage(name);
   });
-  applyChristmas(event === 'christmas', values, isAllowedImage);
+  const app = document.querySelector('#app');
+  if (event === 'none') delete app.dataset.holiday;
+  else app.dataset.holiday = event;
+  applyHolidayBanner(event, values, isAllowedImage);
   applyHolidaySound(event, values['appearance.event.sound'] !== false, preview);
   const existing = document.querySelector('.event-decoration');
-  if (!images || event === 'christmas') {
+  if (!images) {
     existing?.remove();
     return;
   }
@@ -97,15 +97,16 @@ export function applySiteAppearance(values, isAllowedImage, preview) {
   layer.className = 'event-decoration';
   layer.setAttribute('aria-hidden', 'true');
   layer.dataset.images = signature;
-  decorationPositions.forEach(({ edge, top, delay }, index) => {
+  for (let index = 0; index < 20; index++) {
     const image = document.createElement('img');
     image.src = images[index % images.length];
     image.alt = '';
-    image.className = `event-decoration-${edge}`;
-    image.style.setProperty('--decoration-top', top);
-    image.style.setProperty('--decoration-delay', delay);
+    image.style.setProperty('--decoration-top', `${index * 5 + randomBetween(0, 3.5)}%`);
+    image.style.setProperty('--decoration-left', `${index % 2 ? randomBetween(92, 100) : randomBetween(0, 8)}%`);
+    image.style.setProperty('--decoration-size', `${randomBetween(28, 68)}px`);
+    image.style.setProperty('--decoration-delay', `${randomBetween(-9, 0)}s`);
     layer.append(image);
-  });
+  }
   if (existing) existing.replaceWith(layer);
-  else document.querySelector('#app').append(layer);
+  else app.append(layer);
 }

@@ -39,9 +39,9 @@ export async function listOwnArticles(editor) {
   return withCovers(data);
 }
 
-export async function listReviewQueue(editor) {
+export async function listReviewQueue() {
   const { data, error } = await supabase.from('articles')
-    .select(editorialFields).eq('status', 'pending').neq('author_id', editor.user.id)
+    .select(editorialFields).eq('status', 'pending')
     .order('updated_at', { ascending: true });
   if (error) throw error;
   return withCovers(data);
@@ -193,6 +193,7 @@ export async function createArticleProposal(values, imageFile, editor) {
       author_id: editor.user.id,
       image_path: imagePath,
       status: values.status,
+      published_at: values.status === 'published' ? new Date().toISOString() : null,
     })
     .select('id')
     .single();

@@ -42,6 +42,7 @@
 .site-color-fields label { grid-template-columns: minmax(0, 1fr) 38px; align-items: center; }
 .site-color-fields input { height: 36px; padding: .15rem; cursor: pointer; }
 .site-color-fields output { font: .78rem ui-monospace, monospace; text-align: right; }
+.site-add-activity { width: 100%; margin-top: .85rem; border-style: dashed; }
 .site-color-link { min-height: 40px; padding: 0; border: 0; background: transparent; color: #274584; text-align: left; text-decoration: underline; cursor: pointer; }
 .site-event-images { display: grid; gap: .5rem; }
 .site-event-images > div { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: .1rem .55rem; align-items: center; margin-top: .4rem; }

@@ -107,7 +107,6 @@ document.querySelector('#app').innerHTML = `
     <section class="container visual-carousel" id="featureCarousel" aria-labelledby="featureTitle" hidden>
       <div class="feature-heading"><h2 id="featureTitle">Historias para descubrir</h2></div>
       <div class="feature-stage" id="featureStage" role="group" aria-label="Historias destacadas. Usa las flechas para navegar." tabindex="0"></div>
-      <div class="feature-float-controls"><button type="button" data-feature-step="-1" aria-label="Historia anterior">‹</button><button type="button" data-feature-step="1" aria-label="Historia siguiente">›</button><button type="button" data-feature-pause aria-pressed="false" aria-label="Pausar historias">Ⅱ</button></div>
     </section>
 
     <section class="section news-section" id="noticias">
@@ -154,8 +153,17 @@ document.querySelector('#app').innerHTML = `
     <section class="section agenda-section" id="agenda">
       <div class="container">
         <div class="section-heading"><h2>Agenda escolar</h2><p>Próximas reuniones, actividades y fechas importantes para las familias.</p></div>
-        <ul class="agenda-list"></ul>
-        <p class="agenda-empty">Por ahora no hay próximas actividades publicadas.</p>
+        <div class="agenda-layout">
+          <div class="agenda-calendar" aria-label="Calendario escolar">
+            <div class="agenda-month"><button type="button" data-agenda-month="-1" aria-label="Mes anterior">‹</button><h3 aria-live="polite"></h3><button type="button" data-agenda-month="1" aria-label="Mes siguiente">›</button></div>
+            <div class="agenda-days"></div>
+          </div>
+          <div class="agenda-results" tabindex="-1">
+            <button type="button" class="button button-small button-outline" data-agenda-all hidden>Ver todas las actividades</button>
+            <ul class="agenda-list" aria-live="polite"></ul>
+            <p class="agenda-empty">Por ahora no hay próximas actividades publicadas.</p>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -214,6 +222,7 @@ filmstrip.hidden = true;
 document.querySelector('#photoModal').append(filmstrip);
 renderSchoolTopic(0);
 const siteDefaults = captureSiteDefaults();
+setSiteContent({});
 schoolTopics.forEach(([, , title, description, , action], index) => {
   Object.assign(siteDefaults, { [`topic.${index}.title`]: title, [`topic.${index}.description`]: description, [`topic.${index}.action`]: action });
 });
@@ -277,7 +286,7 @@ function renderAuthNavigation() {
   document.querySelector('#editorButton').hidden = authenticated;
   document.querySelector('#profileControls').hidden = !authenticated;
   document.querySelector('#reviewMenuItem').hidden = !authenticated || currentEditor.profile.role !== 'admin';
-  document.querySelector('#createNewsButton').textContent = authenticated && currentEditor.profile.role === 'admin' ? 'Revisar propuestas' : 'Proponer noticia';
+  document.querySelector('#createNewsButton').textContent = authenticated && currentEditor.profile.role === 'admin' ? 'Crear noticia' : 'Proponer noticia';
   document.querySelector('#galleryUpload').hidden = !authenticated;
   document.querySelector('#profileName').textContent = authenticated
     ? currentEditor.profile.display_name : '';
@@ -306,7 +315,7 @@ async function openEditor(view = 'create') {
   openDialog(document.querySelector('#editorModal'));
   if (manageLoading) {
     try {
-      if (editorView === 'review') reviewQueue = await listReviewQueue(currentEditor);
+      if (editorView === 'review') reviewQueue = await listReviewQueue();
       else if (currentEditor) ownedArticles = await listOwnArticles(currentEditor);
     }
     catch { manageError = true; ownedArticles = []; }
@@ -377,7 +386,6 @@ function renderFeatureCarousel() {
   if (carousel.hidden) return;
   featureIndex = (featureIndex + items.length) % items.length;
   const stage = document.querySelector('#featureStage');
-  carousel.querySelector('.feature-float-controls').hidden = items.length < 2;
   if (stage.dataset.items !== JSON.stringify(items.map(({ id, title, image_url }) => [id, title, image_url]))) {
     stage.dataset.items = JSON.stringify(items.map(({ id, title, image_url }) => [id, title, image_url]));
     stage.innerHTML = items.map((article) => `<button class="feature-card" type="button"><img src="${escapeHtml(article.image_url)}" alt="" loading="lazy" /><strong>${escapeHtml(article.title)}</strong></button>`).join('');
@@ -398,21 +406,7 @@ function stepFeature(direction) {
 }
 
 const featureStage = document.querySelector('#featureStage');
-const featureControls = document.querySelector('.feature-float-controls');
-featureControls.style.setProperty('--control-left', `${32 + Math.floor(Math.random() * 20)}%`);
-featureControls.style.setProperty('--control-right', `${32 + Math.floor(Math.random() * 20)}%`);
-const featurePause = featureControls.querySelector('[data-feature-pause]');
-bindAutomaticAdvance(featureStage, stepFeature, () => featureStage.children.length > 1 && featurePause.getAttribute('aria-pressed') === 'false');
-featureControls.addEventListener('click', (event) => {
-  const step = event.target.closest('[data-feature-step]');
-  if (step) stepFeature(Number(step.dataset.featureStep));
-  if (event.target === featurePause) {
-    const paused = featurePause.getAttribute('aria-pressed') !== 'true';
-    featurePause.setAttribute('aria-pressed', String(paused));
-    featurePause.setAttribute('aria-label', paused ? 'Reanudar historias' : 'Pausar historias');
-    featurePause.textContent = paused ? '▶' : 'Ⅱ';
-  }
-});
+bindAutomaticAdvance(featureStage, stepFeature, () => featureStage.children.length > 1);
 bindHorizontalSwipe(featureStage, stepFeature);
 bindHorizontalSwipe(document.querySelector('#photoDetail'), (direction) => showGalleryPhoto(activePhoto + direction),
   (target) => target.matches('img'));
@@ -460,7 +454,8 @@ function renderSchoolTopic(index) {
 }
 
 function renderArticleForm(article = null) {
-  const title = article ? 'Editar propuesta' : 'Proponer noticia';
+  const admin = currentEditor.profile.role === 'admin';
+  const title = article ? 'Editar propuesta' : admin ? 'Crear noticia' : 'Proponer noticia';
   return `<div class="editor-head"><div><p class="eyebrow">Panel editorial</p><h2>${title}</h2><p>Sesión de ${escapeHtml(currentEditor.profile.display_name)}</p></div>${article ? `<button class="button button-small button-outline" type="button" id="backToArticles">${icon('arrow-right', 17)} Volver al listado</button>` : ''}</div>
     <form id="articleForm" class="form">
       <div class="form-row"><label>Título<input name="title" maxlength="120" minlength="8" value="${escapeHtml(article?.title || '')}" required /></label><label>Categoría<select name="category" required>${categories.map((category) => `<option value="${category.value}" ${article?.category === category.value ? 'selected' : ''}>${category.label}</option>`).join('')}</select></label></div>
@@ -468,7 +463,7 @@ function renderArticleForm(article = null) {
       <label>Contenido<textarea name="content" rows="8" minlength="30" maxlength="30000" required>${escapeHtml(article?.content || '')}</textarea></label>
       ${article?.image_url ? `<div class="current-image"><img src="${escapeHtml(article.image_url)}" alt="Portada actual" /><span>Portada actual · elige otra imagen solo si deseas reemplazarla.</span></div>` : ''}
       <label class="upload-field">${icon('upload')}<span><strong>${article ? 'Reemplazar portada (opcional)' : 'Imagen de portada'}</strong><small>JPG, PNG o WebP · máximo 8 MB</small></span><input name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
-      <div class="form-actions"><button class="button button-outline" type="submit" value="draft">Guardar borrador</button><button class="button button-primary" type="submit" value="pending">${icon('send', 18)} Enviar a revisión</button></div>
+      <div class="form-actions"><button class="button button-outline" type="submit" value="draft">Guardar borrador</button><button class="button button-primary" type="submit" value="${admin ? 'published' : 'pending'}">${icon('send', 18)} ${admin ? 'Publicar noticia' : 'Enviar a revisión'}</button></div>
       <p class="form-error" id="articleError"></p>
     </form>`;
 }
@@ -669,9 +664,8 @@ document.addEventListener('click', async (event) => {
   const closeButton = target.closest('[data-close]');
   if (closeButton) document.querySelector(`#${closeButton.dataset.close}`).close();
 
-  if (target.closest('#editorButton') || target.closest('#createNewsButton')) {
-    await openEditor('home');
-  }
+  if (target.closest('#editorButton')) await openEditor('home');
+  if (target.closest('#createNewsButton')) await openEditor('create');
 
   if (target.closest('#profileButton')) {
     const profileMenu = document.querySelector('#profileMenu');
@@ -865,7 +859,8 @@ document.addEventListener('submit', async (event) => {
     buttons.forEach((button) => { button.disabled = true; });
     error.textContent = '';
     try {
-      const status = event.submitter?.value === 'pending' ? 'pending' : 'draft';
+      const action = event.submitter?.value;
+      const status = action === 'published' && currentEditor.profile.role === 'admin' ? 'published' : action === 'pending' ? 'pending' : 'draft';
       const changes = { title: values.get('title').trim(), excerpt: values.get('excerpt').trim(), content: values.get('content').trim(), category: values.get('category'), status };
       const image = values.get('image')?.size ? values.get('image') : null;
       if (editingArticleId) {
@@ -875,8 +870,9 @@ document.addEventListener('submit', async (event) => {
       } else {
         await createArticleProposal(changes, image, currentEditor);
       }
+      if (status === 'published') await refreshPublishedFeed();
       await openEditor('manage');
-      toast(status === 'pending' ? 'Propuesta enviada a revisión.' : 'Borrador guardado.', 'success');
+      toast(status === 'published' ? 'Noticia publicada.' : status === 'pending' ? 'Propuesta enviada a revisión.' : 'Borrador guardado.', 'success');
     } catch { error.textContent = 'No se pudo guardar la noticia. Revisa los datos o los permisos de la cuenta.'; }
     finally { buttons.forEach((button) => { button.disabled = false; }); }
   }

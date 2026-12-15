@@ -324,15 +324,6 @@ h1 em, h2 em { color: var(--forest-700); font-style: italic; font-weight: 600; }
 }
 
 .visual-carousel { position: relative; width: min(1480px, 100%); margin-block: clamp(2.5rem, 6vw, 5rem) 0; }
-.feature-float-controls { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
-.feature-float-controls button { position: absolute; pointer-events: auto; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid #ffffff90; border-radius: 50%; color: white; background: #1017368c; font-size: 1.45rem; line-height: 1; cursor: pointer; }
-.feature-float-controls button:hover, .feature-float-controls button:focus-visible { background: #101736; }
-.feature-float-controls button:first-child { inset: var(--control-left, 40%) auto auto 3%; }
-.feature-float-controls button:nth-child(2) { inset: var(--control-right, 44%) 3% auto auto; }
-.feature-float-controls button:last-child { right: 4%; bottom: 5%; font-size: 1rem; }
-@media (pointer: coarse) and (max-width: 767px) {
-  .feature-float-controls button:is(:first-child, :nth-child(2)) { display: none; }
-}
 .feature-heading h2 { margin: 0 .75rem; text-align: center; color: var(--forest-900); font: 750 clamp(2rem, 5vw, 4.35rem)/1.08 var(--serif); }
 .feature-stage { position: relative; isolation: isolate; overflow: clip; perspective: 1300px; min-height: clamp(320px, 52vw, 660px); }
 .feature-card { position: absolute; inset: clamp(1rem, 3vw, 2rem) 0; margin-inline: auto; display: grid; width: min(65%, 880px); grid-template-rows: minmax(0, 1fr) auto; padding: 0; border: 1px solid var(--line); border-radius: 1.15rem; overflow: hidden; background: var(--feature-surface, white); color: var(--forest-900); text-align: left; box-shadow: var(--shadow); opacity: 0; transition: transform .45s, opacity .35s; }
@@ -389,6 +380,18 @@ h1 em, h2 em { color: var(--forest-700); font-style: italic; font-weight: 600; }
 .urgent-notice strong { color: #773513; }
 .urgent-notice span { white-space: pre-line; max-width: 100%; }
 .agenda-section { background: var(--section-surface, #edf3f1); }
+.agenda-layout { display: grid; grid-template-columns: minmax(275px, .86fr) minmax(0, 1.4fr); align-items: start; gap: clamp(1rem, 3vw, 2.5rem); }
+.agenda-calendar { padding: clamp(.65rem, 2.5vw, 1.25rem); border: 1px solid var(--line); border-radius: 1.15rem; background: var(--white); }
+.agenda-month { display: flex; align-items: center; justify-content: space-between; gap: .35rem; margin-bottom: .65rem; text-align: center; }
+.agenda-month h3 { margin: 0; text-transform: capitalize; color: var(--forest-900); }
+.agenda-month button { min-width: 44px; min-height: 44px; border: 1px solid var(--line); border-radius: .5rem; background: var(--white); color: var(--forest-900); font-size: 1.35rem; cursor: pointer; }
+.agenda-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .2rem; text-align: center; }
+.agenda-days :is(span, button) { display: grid; place-items: center; min-height: 36px; font-size: .85rem; }
+.agenda-days .agenda-weekday { color: var(--muted); font-weight: 700; font-size: .73rem; }
+.agenda-days button { padding: 0; border: 1px solid var(--forest-700); border-radius: .5rem; background: var(--sage-100); color: var(--forest-700); font-weight: 800; cursor: pointer; }
+.agenda-days button[aria-pressed="true"] { background: var(--forest-700); color: var(--white); }
+.agenda-results [data-agenda-all] { margin-bottom: .85rem; }
+.agenda-results .agenda-list { grid-template-columns: minmax(0, 1fr); }
 .student-section { background: var(--section-surface, #f8f2e6); }
 .agenda-list, .student-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 1rem; padding: 0; margin: 0; list-style: none; }
 .agenda-list li, .student-card { background: white; border: 1px solid var(--line); border-radius: 1rem; overflow: hidden; overflow-wrap: anywhere; }
@@ -406,7 +409,7 @@ h1 em, h2 em { color: var(--forest-700); font-style: italic; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .feature-card { transition: none; } }
 
 @media (max-width: 760px) {
-  .gallery-mosaic { grid-template-columns: minmax(0, 1fr); }
+  .gallery-mosaic, .agenda-layout { grid-template-columns: minmax(0, 1fr); }
   #articleDetail:has(.article-visual) .article-content { padding-top: 1.5rem; }
   .gallery-mosaic .gallery-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); max-height: 12rem; }
   .feature-card { width: 72%; }

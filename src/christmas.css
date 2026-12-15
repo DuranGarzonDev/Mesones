@@ -14,4 +14,5 @@
 .christmas-inner h2 { margin: 0; color: #ffe0a1; font: 740 clamp(2.15rem, 5vw, 5rem)/1.03 var(--serif); }
 .christmas-inner p { margin: .75rem auto 0; max-width: 43ch; font-size: clamp(.95rem, 2vw, 1.2rem); }
 .christmas-inner p:empty { display: none; }
-.christmas-edition .footer { border-top: 3px double #ab9464; }
+[data-holiday="christmas"] .footer { border-top: 3px double #ab9464; }
+[data-holiday="newyear"] .christmas-banner { background: #160d34; }
