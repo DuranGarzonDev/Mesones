@@ -1,7 +1,7 @@
 import './styles.css';
 import packageInfo from '../package.json';
 import { createIcons, ArrowRight, BookOpen, CalendarDays, Check, ChevronDown, CircleUserRound, FileText, GraduationCap, HeartHandshake, Image, Landmark, LogIn, LogOut, Mail, MapPin, Menu, Newspaper, Phone, Quote, Send, ShieldCheck, Sparkles, Sprout, Upload, Users, X } from 'lucide';
-import { categories, school } from './config.js';
+import { categories, newsCategories, school } from './config.js';
 import { createArticleProposal, decideArticle, getCurrentEditor, listOwnArticles, listPublishedNews, listReviewQueue, requestPasswordReset, signIn, signOut, updateArticle, updatePassword } from './services/news.js';
 import { isSupabaseConfigured, supabase } from './lib/supabase.js';
 import { editGalleryPhoto, listEventPhotos, uploadEventPhotos } from './services/gallery.js';
@@ -116,7 +116,7 @@ document.querySelector('#app').innerHTML = `
           <label class="news-search">Buscar noticias<input id="newsSearch" type="search" placeholder="Título, tema o autor" /></label>
           <div class="filters" role="group" aria-label="Categorías de noticias">
             <button class="filter active" data-category="todas" aria-pressed="true">Todas</button>
-            ${categories.map((category) => `<button class="filter" data-category="${category.value}" aria-pressed="false">${category.label}</button>`).join('')}
+            ${newsCategories.map((category) => `<button class="filter" data-category="${category.value}" aria-pressed="false">${category.label}</button>`).join('')}
           </div>
         </div>
         <p class="news-count" id="newsCount" role="status"></p>
@@ -346,6 +346,7 @@ function renderNews() {
 
   const terms = searchText(newsSearch).split(/\s+/).filter(Boolean);
   const filtered = articles.filter((article) => {
+    if (article.category === 'estudiantil') return false;
     if (activeCategory !== 'todas' && article.category !== activeCategory) return false;
     const text = searchText([article.title, article.excerpt, article.author_name, categoryLabel(article.category)].join(' '));
     return terms.every((term) => text.includes(term));
@@ -381,7 +382,7 @@ async function refreshPublishedFeed() {
 
 function renderFeatureCarousel() {
   const carousel = document.querySelector('#featureCarousel');
-  const items = newsUnavailable ? [] : articles.filter((article) => article.image_url).slice(0, 5);
+  const items = newsUnavailable ? [] : articles.filter((article) => article.category !== 'estudiantil' && article.image_url).slice(0, 5);
   carousel.hidden = items.length === 0;
   if (carousel.hidden) return;
   featureIndex = (featureIndex + items.length) % items.length;

@@ -2,6 +2,7 @@ import { supabase } from './lib/supabase.js';
 import { optimizeImage } from './services/news.js';
 import { applySiteAppearance } from './site-appearance.js';
 import { agendaSlots, applySchoolAgenda } from './school-agenda.js';
+import { newsCategories } from './config.js';
 
 const publicImage = (value) => {
   if (typeof value !== 'string') return false;
@@ -34,8 +35,8 @@ add('Noticias', 'feature.title', 'Título del carrusel', '#featureTitle');
 add('Noticias', 'search.placeholder', 'Texto del buscador', '#newsSearch', 'placeholder');
 add('Noticias', 'search.label', 'Etiqueta del buscador', '.news-search');
 add('Noticias', 'filter.all', 'Filtro Todas', '[data-category="todas"]');
-for (const [key, label] of [['institucional','Institucional'], ['academico','Académico'], ['eventos','Eventos'], ['logros','Logros'], ['comunidad','Comunidad'], ['estudiantil','Estudiantil']]) {
-  add('Noticias', 'filter.' + key, 'Filtro: ' + label, `[data-category="${key}"]`);
+for (const { value, label } of newsCategories) {
+  add('Noticias', 'filter.' + value, 'Filtro: ' + label, `[data-category="${value}"]`);
 }
 add('Noticias', 'contribute.title', 'Título de participación', '.news-contribute h3');
 add('Noticias', 'contribute.text', 'Texto de participación', '.news-contribute p');

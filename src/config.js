@@ -18,6 +18,8 @@ export const categories = [
   { value: 'estudiantil', label: 'Estudiantil' },
 ];
 
+export const newsCategories = categories.filter(({ value }) => value !== 'estudiantil');
+
 export const fallbackNews = [
   {
     id: 'bienvenida',
