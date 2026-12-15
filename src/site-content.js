@@ -1,5 +1,6 @@
 import { supabase } from './lib/supabase.js';
 import { optimizeImage } from './services/news.js';
+import { applySiteAppearance } from './site-appearance.js';
 
 const publicImage = (value) => {
   if (typeof value !== 'string') return false;
@@ -29,8 +30,6 @@ add('Portada', 'hero.place', 'Lugar', '.hero figcaption p');
   add('Portada', `hero.linkDescription.${i}`, `Descripción: ${label}`, `.hero-paths a:nth-child(${i + 1}) small`);
 });
 add('Noticias', 'feature.title', 'Título del carrusel', '#featureTitle');
-add('Noticias', 'spotlight.label', 'Etiqueta destacada', '.edition-spotlight .eyebrow');
-add('Noticias', 'spotlight.action', 'Botón de noticia destacada', '#editionRead');
 add('Noticias', 'search.placeholder', 'Texto del buscador', '#newsSearch', 'placeholder');
 add('Noticias', 'search.label', 'Etiqueta del buscador', '.news-search');
 add('Noticias', 'filter.all', 'Filtro Todas', '[data-category="todas"]');
@@ -115,6 +114,7 @@ export function captureSiteDefaults() {
 export function setSiteContent(values, preview = false) {
   if (!defaults) captureSiteDefaults();
   current = values ?? {};
+  applySiteAppearance(current, (url) => publicImage(url) || (preview && typeof url === 'string' && url.startsWith('blob:')));
   for (const { key, selector, kind } of fields) {
     const value = current[key];
     if (kind === 'visibility') {

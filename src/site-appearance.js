@@ -1,0 +1,105 @@
+import './site-appearance.css';
+
+export const colorAreas = {
+  general: { label: 'Paleta general', target: '#app', colors: {
+    '--paper': ['Fondo de la página', '#fbfbf8'],
+    '--ink': ['Texto principal', '#181d33'],
+    '--forest-900': ['Títulos', '#171f46'],
+    '--forest-700': ['Botones y enlaces', '#263fc5'],
+    '--gold': ['Acentos', '#ddfa6a'],
+  } },
+  header: { label: 'Encabezado', target: '.site-header', colors: {
+    '--paper': ['Fondo de navegación', '#fbfbf8'], '--ink': ['Texto de navegación', '#181d33'],
+    '--forest-900': ['Nombre del colegio', '#171f46'], '--forest-950': ['Barra superior', '#101736'],
+  } },
+  hero: { label: 'Portada', target: '.hero', colors: {
+    '--forest-950': ['Fondo', '#101736'], '--hero-glow': ['Brillo de fondo', '#3049bd'],
+    '--paper': ['Tarjetas de acceso', '#fbfbf8'], '--gold': ['Tarjeta principal', '#ddfa6a'],
+  } },
+  highlights: { label: 'Historias para descubrir', target: '#featureCarousel', colors: {
+    '--section-surface': ['Fondo', '#fbfbf8'], '--forest-900': ['Títulos', '#171f46'], '--feature-surface': ['Tarjetas', '#ffffff'],
+  } },
+  news: { label: 'Noticias', target: '#noticias', colors: {
+    '--section-surface': ['Fondo', '#fbfbf8'], '--ink': ['Texto', '#181d33'],
+    '--forest-900': ['Títulos', '#171f46'], '--forest-700': ['Filtros y enlaces', '#263fc5'], '--white': ['Tarjetas', '#ffffff'],
+  } },
+  gallery: { label: 'El colegio en fotos', target: '#galeria', colors: {
+    '--forest-950': ['Fondo', '#101736'], '--white': ['Títulos y texto', '#ffffff'], '--gold': ['Bordes al pasar el cursor', '#ddfa6a'],
+  } },
+  school: { label: 'Acerca de nosotros', target: '#institucion', colors: {
+    '--paper': ['Fondo', '#fbfbf8'], '--ink': ['Texto', '#181d33'], '--forest-900': ['Títulos', '#171f46'],
+    '--school-panel': ['Tarjeta de temas', '#171f46'], '--gold': ['Acentos', '#ddfa6a'],
+  } },
+  values: { label: 'Acuerdos para convivir', target: '#convivencia', colors: {
+    '--section-surface': ['Fondo', '#edf3f1'], '--values-panel': ['Panel del título', '#173c4c'],
+    '--values-avatar': ['Fondo del avatar', '#dff4ab'], '--values-card': ['Tarjetas', '#ffffff'], '--values-copy': ['Texto de las tarjetas', '#44545b'],
+  } },
+  services: { label: 'Información y servicios', target: '#servicios', colors: {
+    '--section-surface': ['Fondo', '#fbfbf8'], '--forest-900': ['Títulos', '#171f46'],
+    '--cream': ['Tarjetas', '#f1f2ef'], '--forest-700': ['Enlaces', '#263fc5'],
+  } },
+  contact: { label: 'Contacto', target: '.contact-banner', colors: {
+    '--forest-700': ['Fondo', '#263fc5'], '--white': ['Título y botón', '#ffffff'],
+  } },
+  footer: { label: 'Pie de página', target: '.footer', colors: {
+    '--forest-950': ['Fondo', '#101736'], '--white': ['Títulos', '#ffffff'], '--footer-copy': ['Texto y enlaces', '#d9e5df'],
+  } },
+};
+
+export const eventThemes = {
+  none: { label: 'Sin decoración' },
+  halloween: { label: 'Halloween', images: ['calabaza', 'esqueleto'], palette: ['#fff8ef', '#352439', '#2d173b', '#853a15', '#ffad51'] },
+  christmas: { label: 'Navidad', images: ['arbol', 'regalo'], palette: ['#f8fbf7', '#18372c', '#173728', '#8a2439', '#f5cb68'] },
+  newyear: { label: 'Año Nuevo', images: ['fuegos', 'confeti'], palette: ['#fffbee', '#24263d', '#211c47', '#514398', '#ffd369'] },
+};
+
+const decorationPositions = [
+  { edge: 'left', top: '26%', delay: '-2s' }, { edge: 'right', top: '38%', delay: '-5s' },
+  { edge: 'left', top: '63%', delay: '-6s' }, { edge: 'right', top: '76%', delay: '-1s' },
+];
+
+export const isHexColor = (value) => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);
+export const colorKey = (area, property) => `appearance.color.${area}.${property.slice(2)}`;
+export const eventImageKey = (event, index) => `appearance.event.${event}.image.${index}`;
+export const stockEventImage = (name) => `${import.meta.env.BASE_URL}assets/eventos/${name}.png`;
+export const currentEvent = (value) => typeof value === 'string' && Object.hasOwn(eventThemes, value) ? value : 'none';
+
+export function applySiteAppearance(values, isAllowedImage) {
+  for (const [area, { target, colors }] of Object.entries(colorAreas)) {
+    const section = document.querySelector(target);
+    if (!section) continue;
+    for (const property of Object.keys(colors)) {
+      const value = values[colorKey(area, property)];
+      if (isHexColor(value)) section.style.setProperty(property, value);
+      else section.style.removeProperty(property);
+    }
+  }
+
+  const event = currentEvent(values['appearance.event']);
+  const images = eventThemes[event].images?.map((name, index) => {
+    const custom = values[eventImageKey(event, index)];
+    return isAllowedImage(custom) ? custom : stockEventImage(name);
+  });
+  const existing = document.querySelector('.event-decoration');
+  if (!images) {
+    existing?.remove();
+    return;
+  }
+  const signature = JSON.stringify(images);
+  if (existing?.dataset.images === signature) return;
+  const layer = document.createElement('div');
+  layer.className = 'event-decoration';
+  layer.setAttribute('aria-hidden', 'true');
+  layer.dataset.images = signature;
+  decorationPositions.forEach(({ edge, top, delay }, index) => {
+    const image = document.createElement('img');
+    image.src = images[index % images.length];
+    image.alt = '';
+    image.className = `event-decoration-${edge}`;
+    image.style.setProperty('--decoration-top', top);
+    image.style.setProperty('--decoration-delay', delay);
+    layer.append(image);
+  });
+  if (existing) existing.replaceWith(layer);
+  else document.querySelector('#app').append(layer);
+}

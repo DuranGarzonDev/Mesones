@@ -1,0 +1,19 @@
+#app { background: var(--paper); color: var(--ink); }
+.news-section, .services-section, .visual-carousel { background: var(--section-surface, var(--paper)); }
+.event-decoration { position: fixed; inset: 0; z-index: 20; pointer-events: none; overflow: clip; }
+.event-decoration img { position: absolute; top: var(--decoration-top); width: clamp(32px, 4.4vw, 76px); opacity: .84; filter: drop-shadow(0 4px 7px #14162430); }
+.event-decoration-left { left: clamp(0px, calc((100vw - 1210px) / 5), 32px); }
+.event-decoration-right { right: clamp(0px, calc((100vw - 1210px) / 5), 32px); }
+@media (prefers-reduced-motion: no-preference) {
+  .event-decoration img { animation: event-float 7s ease-in-out var(--decoration-delay) infinite alternate; }
+  @keyframes event-float {
+    from { transform: translateY(-12px) rotate(-8deg); }
+    to { transform: translateY(12px) rotate(8deg); }
+  }
+}
+@media (max-width: 760px) {
+  .event-decoration img { width: 28px; }
+  .event-decoration img:nth-child(n+3) { display: none; }
+  .event-decoration-left { left: 0; }
+  .event-decoration-right { right: 0; }
+}

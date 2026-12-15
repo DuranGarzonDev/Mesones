@@ -103,11 +103,6 @@ document.querySelector('#app').innerHTML = `
       </div>
     </section>
 
-    <aside class="container edition-spotlight" id="editionSpotlight" aria-label="Noticia destacada" hidden>
-      <div><span class="eyebrow">${icon('newspaper', 17)} En portada</span><strong id="editionHeadline"></strong></div>
-      <button type="button" class="button button-primary" id="editionRead">Leer noticia ${icon('arrow-right', 17)}</button>
-    </aside>
-
     <section class="container visual-carousel" id="featureCarousel" aria-labelledby="featureTitle" hidden>
       <div class="feature-heading"><h2 id="featureTitle">Historias para descubrir</h2></div>
       <div class="feature-stage" id="featureStage" role="group" aria-label="Historias destacadas. Usa las flechas para navegar." tabindex="0"></div>
@@ -323,13 +318,6 @@ function renderNews() {
   const count = document.querySelector('#newsCount');
   if (newsLoading) return;
   renderFeatureCarousel();
-  const spotlight = document.querySelector('#editionSpotlight');
-  const headline = newsUnavailable ? null : articles[0];
-  spotlight.hidden = !headline;
-  if (headline) {
-    document.querySelector('#editionHeadline').textContent = headline.title;
-    document.querySelector('#editionRead').dataset.article = headline.id;
-  }
   if (newsUnavailable) {
     count.textContent = '';
     grid.innerHTML = '<div class="empty-state">El listado de noticias no está disponible en este momento.</div>';
@@ -374,7 +362,7 @@ async function refreshPublishedFeed() {
 function renderFeatureCarousel() {
   const carousel = document.querySelector('#featureCarousel');
   const items = newsUnavailable ? [] : articles.filter((article) => article.image_url).slice(0, 5);
-  carousel.hidden = items.length < 2;
+  carousel.hidden = items.length === 0;
   if (carousel.hidden) return;
   featureIndex = (featureIndex + items.length) % items.length;
   const stage = document.querySelector('#featureStage');

@@ -3,6 +3,7 @@ import { supabase } from './lib/supabase.js';
 import { loadSiteContent, publishSiteContent, siteFields } from './site-content.js';
 import { bindGalleryManager } from './site-editor-gallery.js';
 import { bindPublishedManager } from './site-editor-news.js';
+import { bindAppearanceEditor } from './site-editor-appearance.js';
 
 const sectionTargets = {
   Portada: '#inicio', Noticias: '#noticias', Galería: '#galeria',
@@ -31,6 +32,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
           <button type="button" data-admin-tab="photos" aria-pressed="false">Fotos</button>
           <button type="button" data-admin-tab="news" aria-pressed="false">Noticias</button>
           <button type="button" data-admin-tab="people" aria-pressed="false">Invitaciones</button>
+          <button type="button" data-admin-tab="appearance" aria-pressed="false">Colorimetría</button>
         </nav>
         <section class="site-admin-panel" data-admin-panel="content">
           <h2>Contenido del sitio</h2>
@@ -38,10 +40,23 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
           <div class="site-section-picker" role="group" aria-label="Secciones editables"></div>
           <h3 class="site-selected-section"></h3>
           <div class="site-edit-fields"></div>
-          <div class="site-publish-bar">
-            <p class="site-edit-message" role="status">Cargando configuración…</p>
-            <button type="button" class="button button-primary" data-publish-site disabled>Publicar cambios</button>
-          </div>
+        </section>
+        <section class="site-admin-panel" data-admin-panel="appearance" hidden>
+          <h2>Colorimetría</h2>
+          <fieldset class="site-color-settings" disabled>
+            <legend>Colores del sitio</legend>
+            <label for="site-color-area">Sección</label>
+            <select id="site-color-area" data-color-area></select>
+            <div class="site-color-fields"></div>
+            <button class="site-color-link" type="button" data-reset-colors>Restablecer colores de esta sección</button>
+          </fieldset>
+          <fieldset class="site-color-settings" disabled>
+            <legend>Decoración por evento</legend>
+            <label for="site-event-theme">Evento</label>
+            <select id="site-event-theme" data-event-theme></select>
+            <button class="site-color-link" type="button" data-use-event-palette hidden>Aplicar paleta del evento</button>
+            <div class="site-event-images"></div>
+          </fieldset>
         </section>
         <section class="site-admin-panel" data-admin-panel="photos" hidden>
           <h2>Fotos de la galería</h2>
@@ -83,6 +98,10 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
           <h2>Invitaciones</h2><p>La persona invitada puede proponer noticias para revisión.</p>
           <form class="site-invite"><label>Nombre<input name="name" required minlength="2" maxlength="80"></label><label>Correo<input type="email" name="email" required maxlength="254"></label><button class="button button-primary">Enviar invitación</button><p role="status"></p></form>
         </section>
+        <div class="site-publish-bar">
+          <p class="site-edit-message" role="status">Cargando configuración…</p>
+          <button type="button" class="button button-primary" data-publish-site disabled>Publicar cambios</button>
+        </div>
       </aside>
       <section class="site-preview-pane" aria-label="Previsualización">
         <div class="site-preview-bar"><strong>Vista previa del sitio</strong><span>Mesones · Web pública</span></div>
@@ -96,6 +115,8 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
   const picker = dialog.querySelector('.site-section-picker');
   const publish = dialog.querySelector('[data-publish-site]');
   const message = dialog.querySelector('.site-edit-message');
+  const appearance = dialog.querySelector('[data-admin-panel="appearance"]');
+  const settings = appearance.querySelectorAll('fieldset');
   const files = new Map();
   const urls = new Map();
   let saved;
@@ -114,6 +135,41 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
   };
   window.addEventListener('message', onReady);
   iframe.addEventListener('load', () => send());
+
+  function markDirty(topic) {
+    dirty = true;
+    publish.disabled = busy;
+    message.textContent = 'Cambios pendientes de publicar.';
+    send(undefined, topic);
+  }
+
+  function changeImage(key, input, formats = ['image/jpeg', 'image/png', 'image/webp']) {
+    const file = input?.files[0];
+    if (input && (!file || !formats.includes(file.type) || file.size > 8388608)) {
+      message.textContent = `Elige una imagen ${formats.includes('image/jpeg') ? 'JPG, PNG o WebP' : 'PNG o WebP'} de hasta 8 MB.`;
+      input.value = '';
+      return false;
+    }
+    if (urls.has(key)) URL.revokeObjectURL(urls.get(key));
+    if (file) {
+      files.set(key, file);
+      urls.set(key, URL.createObjectURL(file));
+    } else {
+      files.delete(key);
+      urls.delete(key);
+      delete draft[key];
+    }
+    markDirty();
+    return true;
+  }
+
+  const renderAppearance = bindAppearanceEditor(appearance, () => draft, (key) => urls.get(key), (changes) => {
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === undefined) delete draft[key];
+      else draft[key] = value;
+    }
+    markDirty();
+  }, changeImage, send);
 
   const gallery = bindGalleryManager(dialog.querySelector('[data-admin-panel="photos"]'), editor, () => {
     galleryChanged = true;
@@ -152,6 +208,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
       const tab = button.dataset.adminTab;
       for (const item of dialog.querySelectorAll('[data-admin-tab]')) item.setAttribute('aria-pressed', String(item === button));
       for (const panel of dialog.querySelectorAll('[data-admin-panel]')) panel.hidden = panel.dataset.adminPanel !== tab;
+      publish.parentElement.hidden = !['content', 'appearance'].includes(tab);
       if (tab === 'photos') {
         send('#galeria', undefined, galleryChanged);
         if (!galleryLoaded) { galleryLoaded = true; void gallery.load(); }
@@ -203,15 +260,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
       }
       input.addEventListener(field.kind === 'image' ? 'change' : 'input', () => {
         if (field.kind === 'image') {
-          const file = input.files[0];
-          if (!file || !['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 8388608) {
-            message.textContent = 'Elige una imagen JPG, PNG o WebP de hasta 8 MB.';
-            input.value = '';
-            return;
-          }
-          if (urls.has(field.key)) URL.revokeObjectURL(urls.get(field.key));
-          files.set(field.key, file);
-          urls.set(field.key, URL.createObjectURL(file));
+          changeImage(field.key, input);
         } else {
           if (field.kind === 'link') {
             let valid = !input.value;
@@ -222,11 +271,8 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
             input.setCustomValidity(valid ? '' : 'Usa un enlace HTTPS válido.');
           }
           draft[field.key] = input.type === 'checkbox' ? input.checked : input.value;
+          markDirty(field.key.startsWith('topic.') ? Number(field.key.split('.')[1]) : undefined);
         }
-        dirty = true;
-        publish.disabled = busy;
-        message.textContent = 'Cambios pendientes de publicar.';
-        send(undefined, field.key.startsWith('topic.') ? Number(field.key.split('.')[1]) : undefined);
       });
       label.append(input);
       groups.get(field.group).append(label);
@@ -240,6 +286,8 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
     saved = data;
     draft = { ...data.content };
     buildFields();
+    renderAppearance();
+    for (const fieldset of settings) fieldset.disabled = false;
     message.textContent = 'Los cambios se ven aquí antes de publicarlos.';
     send();
   }).catch(() => { message.textContent = 'No se pudo cargar el contenido. Cierra el editor y vuelve a intentar.'; });
@@ -248,6 +296,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
     if (busy || !saved || !dirty) return;
     const invalid = fieldsHost.querySelector(':invalid');
     if (invalid) {
+      dialog.querySelector('[data-admin-tab="content"]').click();
       [...picker.children].find((button) => button.dataset.section === invalid.closest('[data-group]').dataset.group)?.click();
       invalid.reportValidity();
       return;
@@ -255,6 +304,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
     busy = true;
     publish.disabled = true;
     fieldsHost.inert = true;
+    appearance.inert = true;
     message.textContent = 'Publicando…';
     try {
       saved = await publishSiteContent(draft, saved.updated_at, files, editor);
@@ -263,6 +313,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
       files.clear();
       for (const url of urls.values()) URL.revokeObjectURL(url);
       urls.clear();
+      renderAppearance();
       onContentSaved(saved.content);
       send();
       message.textContent = 'Cambios publicados.';
@@ -271,6 +322,7 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
     } finally {
       busy = false;
       fieldsHost.inert = false;
+      appearance.inert = false;
       publish.disabled = !dirty;
     }
   });
