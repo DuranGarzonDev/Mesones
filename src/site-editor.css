@@ -47,6 +47,9 @@
 .site-event-images > div { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: .1rem .55rem; align-items: center; margin-top: .4rem; }
 .site-event-images img { width: 44px; height: 44px; object-fit: contain; }
 .site-event-images .site-color-link { grid-column: 2; font-size: .82rem; }
+.site-christmas-settings { display: grid; gap: .65rem; padding-block: .75rem; }
+.site-christmas-settings label:has(input[type="checkbox"]) { display: flex; align-items: center; gap: .45rem; }
+.site-christmas-settings input[type="checkbox"] { width: auto; }
 .site-photo-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin-block: .7rem; }
 .site-photo-list button { display: grid; align-content: start; min-width: 0; padding: .3rem; text-align: left; border: 1px solid #aab8ce; border-radius: .5rem; background: white; color: #172136; cursor: pointer; }
 .site-photo-list button[aria-pressed="true"] { outline: 2px solid #243e86; }

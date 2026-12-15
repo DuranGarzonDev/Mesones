@@ -55,6 +55,13 @@ export function openSiteEditor(editor, defaults, { onGallerySaved, onEditorial, 
             <label for="site-event-theme">Evento</label>
             <select id="site-event-theme" data-event-theme></select>
             <button class="site-color-link" type="button" data-use-event-palette hidden>Aplicar paleta del evento</button>
+            <div class="site-christmas-settings" hidden>
+              <label>Saludo navideño<input type="text" data-christmas-title maxlength="90"></label>
+              <label>Mensaje para las familias<textarea data-christmas-message maxlength="180" rows="3"></textarea></label>
+              <label><input type="checkbox" data-christmas-music> Habilitar música navideña</label>
+              <label><input type="checkbox" data-christmas-autoplay> Intentar reproducir al entrar</label>
+              <small>En la vista previa, pulsa «Escuchar música» en la franja navideña.</small>
+            </div>
             <div class="site-event-images"></div>
           </fieldset>
         </section>

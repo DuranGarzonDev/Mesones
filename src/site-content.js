@@ -114,7 +114,7 @@ export function captureSiteDefaults() {
 export function setSiteContent(values, preview = false) {
   if (!defaults) captureSiteDefaults();
   current = values ?? {};
-  applySiteAppearance(current, (url) => publicImage(url) || (preview && typeof url === 'string' && url.startsWith('blob:')));
+  applySiteAppearance(current, (url) => publicImage(url) || (preview && typeof url === 'string' && url.startsWith('blob:')), preview);
   for (const { key, selector, kind } of fields) {
     const value = current[key];
     if (kind === 'visibility') {

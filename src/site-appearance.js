@@ -1,4 +1,5 @@
 import './site-appearance.css';
+import { applyChristmas } from './christmas.js';
 
 export const colorAreas = {
   general: { label: 'Paleta general', target: '#app', colors: {
@@ -64,7 +65,7 @@ export const eventImageKey = (event, index) => `appearance.event.${event}.image.
 export const stockEventImage = (name) => `${import.meta.env.BASE_URL}assets/eventos/${name}.png`;
 export const currentEvent = (value) => typeof value === 'string' && Object.hasOwn(eventThemes, value) ? value : 'none';
 
-export function applySiteAppearance(values, isAllowedImage) {
+export function applySiteAppearance(values, isAllowedImage, preview) {
   for (const [area, { target, colors }] of Object.entries(colorAreas)) {
     const section = document.querySelector(target);
     if (!section) continue;
@@ -80,8 +81,9 @@ export function applySiteAppearance(values, isAllowedImage) {
     const custom = values[eventImageKey(event, index)];
     return isAllowedImage(custom) ? custom : stockEventImage(name);
   });
+  applyChristmas(event === 'christmas', values, images, preview);
   const existing = document.querySelector('.event-decoration');
-  if (!images) {
+  if (!images || event === 'christmas') {
     existing?.remove();
     return;
   }
